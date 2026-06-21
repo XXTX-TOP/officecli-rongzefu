@@ -1,0 +1,12 @@
+bin/
+obj/
+TestResults/
+.DS_Store
+
+# This fork is source-first. Keep large demo Office artifacts out of the
+# default maintenance baseline; add minimized fixtures intentionally when needed.
+assets/
+examples/
+fixtures/**/*.pptx
+fixtures/**/*.docx
+fixtures/**/*.xlsx
