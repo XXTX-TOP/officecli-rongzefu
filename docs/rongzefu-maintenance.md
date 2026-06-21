@@ -9,10 +9,12 @@ workbooks, and delivery-quality reports.
 Recurring Rongzefu work should improve the toolchain instead of staying as
 one-off manual cleanup.
 
+- All Rongzefu Office artifacts should be inspected and QA'd with OfficeCLI by
+  default.
 - If a rule is only project-specific, keep it in the local generator or wrapper.
 - If a problem is useful for general OfficeCLI users, change OfficeCLI source.
 - If the command works but the operating rule is easy to forget, update the
-relevant skill documentation.
+  relevant skill documentation.
 
 ## Current project learnings
 
@@ -29,3 +31,12 @@ relevant skill documentation.
 3. Patch the source, skill, or local workflow.
 4. Build and validate the affected Office artifact.
 5. Push the branch to this repository for reuse.
+
+## Automation entrypoints
+
+- `scripts/rzf-office-qa <file...>` records OfficeCLI validation, issue output,
+  and text samples to `.officecli-rzf/issues.jsonl`.
+- `scripts/rzf-summarize-issues` turns the JSONL log into
+  `.officecli-rzf/issue-summary.md`.
+- `scripts/rzf-install-local` builds this fork and installs it as the local
+  `officecli` when the .NET SDK is available.

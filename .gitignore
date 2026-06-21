@@ -2,6 +2,7 @@ bin/
 obj/
 TestResults/
 .DS_Store
+.officecli-rzf/
 
 # This fork is source-first. Keep large demo Office artifacts out of the
 # default maintenance baseline; add minimized fixtures intentionally when needed.

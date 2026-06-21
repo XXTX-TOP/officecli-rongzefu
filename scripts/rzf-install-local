@@ -1,0 +1,36 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+repo_root="$(cd "$(dirname "$0")/.." && pwd)"
+install_dir="${OFFICECLI_INSTALL_DIR:-$HOME/.local/bin}"
+dotnet_home="${DOTNET_ROOT:-$HOME/.dotnet}"
+
+if ! command -v dotnet >/dev/null 2>&1; then
+  if [[ -x "$dotnet_home/dotnet" ]]; then
+    export DOTNET_ROOT="$dotnet_home"
+    export PATH="$DOTNET_ROOT:$PATH"
+  fi
+fi
+
+if ! command -v dotnet >/dev/null 2>&1; then
+  cat >&2 <<'MSG'
+dotnet SDK is not installed, so this fork cannot be built locally yet.
+
+Install the .NET SDK, then rerun:
+  scripts/rzf-install-local
+
+User-local install example:
+  curl -fsSL https://dot.net/v1/dotnet-install.sh -o /tmp/dotnet-install.sh
+  bash /tmp/dotnet-install.sh --version 10.0.301 --install-dir ~/.dotnet --architecture arm64
+
+Until then, the installed release OfficeCLI remains available at:
+  ~/.local/bin/officecli
+MSG
+  exit 127
+fi
+
+cd "$repo_root"
+./dev-install.sh
+
+"$install_dir/officecli" --version
+echo "Rongzefu OfficeCLI installed at $install_dir/officecli"

@@ -1,0 +1,113 @@
+#!/usr/bin/env python3
+"""Summarize Rongzefu OfficeCLI QA logs into Markdown."""
+
+from __future__ import annotations
+
+import argparse
+import json
+from collections import Counter, defaultdict
+from pathlib import Path
+
+
+DEFAULT_LOG = Path(".officecli-rzf/issues.jsonl")
+
+
+def load_records(path: Path) -> list[dict]:
+    if not path.exists():
+        return []
+    records: list[dict] = []
+    for line in path.read_text(encoding="utf-8").splitlines():
+        if line.strip():
+            records.append(json.loads(line))
+    return records
+
+
+def first_line(text: str) -> str:
+    for line in text.splitlines():
+        stripped = line.strip()
+        if stripped:
+            return stripped
+    return ""
+
+
+def build_summary(records: list[dict]) -> str:
+    by_status = Counter(record.get("status", "unknown") for record in records)
+    by_file = defaultdict(list)
+    by_kind = Counter()
+    for record in records:
+        by_file[record.get("file", "")].append(record)
+        for command in record.get("commands", []):
+            summary = command.get("summary", "unknown")
+            if summary not in {"ok", "sample"}:
+                by_kind[summary] += 1
+
+    lines = [
+        "# Rongzefu OfficeCLI issue summary",
+        "",
+        f"Records: {len(records)}",
+        "",
+        "## Status",
+        "",
+    ]
+    if by_status:
+        for status, count in by_status.most_common():
+            lines.append(f"- {status}: {count}")
+    else:
+        lines.append("- no records")
+
+    lines.extend(["", "## Issue Types", ""])
+    if by_kind:
+        for kind, count in by_kind.most_common():
+            lines.append(f"- {kind}: {count}")
+    else:
+        lines.append("- no non-passing issue summaries")
+
+    lines.extend(["", "## Latest By File", ""])
+    for file_name, file_records in sorted(by_file.items()):
+        latest = file_records[-1]
+        lines.append(f"### {file_name}")
+        lines.append(f"- latest status: {latest.get('status', 'unknown')}")
+        lines.append(f"- timestamp: {latest.get('timestamp', '')}")
+        for command in latest.get("commands", []):
+            if command.get("summary") in {"ok", "sample"}:
+                continue
+            lines.append(f"- {command.get('name')}: {command.get('summary')}")
+            snippet = first_line(command.get("output", ""))
+            if snippet:
+                lines.append(f"  - first line: `{snippet}`")
+        lines.append("")
+
+    lines.extend(
+        [
+            "## Improvement Queue",
+            "",
+            "- Promote recurring schema failures to OfficeCLI source fixes.",
+            "- Promote project-only wording or layout findings to Rongzefu generators.",
+            "- Promote repeated operating rules to skills or documentation.",
+            "",
+        ]
+    )
+    return "\n".join(lines)
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description="Summarize Rongzefu OfficeCLI QA logs")
+    parser.add_argument("--log", default=str(DEFAULT_LOG), help="JSONL log path")
+    parser.add_argument(
+        "--out",
+        default=".officecli-rzf/issue-summary.md",
+        help="Markdown summary output path",
+    )
+    args = parser.parse_args()
+
+    records = load_records(Path(args.log))
+    summary = build_summary(records)
+    out_path = Path(args.out)
+    out_path.parent.mkdir(parents=True, exist_ok=True)
+    out_path.write_text(summary, encoding="utf-8")
+    print(out_path)
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

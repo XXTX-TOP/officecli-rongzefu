@@ -1,0 +1,137 @@
+#!/usr/bin/env python3
+"""Run OfficeCLI QA for Rongzefu Office artifacts and log findings.
+
+The script is intentionally small and file-oriented. It records every QA pass as
+JSONL so recurring problems can become OfficeCLI fixes instead of one-off notes.
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import shutil
+import subprocess
+import sys
+from datetime import datetime, timezone
+from pathlib import Path
+
+
+OFFICE_EXTENSIONS = {".docx", ".xlsx", ".pptx"}
+DEFAULT_LOG = Path(".officecli-rzf/issues.jsonl")
+
+
+def officecli_path() -> str:
+    configured = os.environ.get("OFFICECLI")
+    candidates = [
+        configured,
+        shutil.which("officecli"),
+        str(Path.home() / ".local" / "bin" / "officecli"),
+    ]
+    for candidate in candidates:
+        if candidate and Path(candidate).exists():
+            return candidate
+    raise SystemExit("officecli not found. Install or set OFFICECLI=/path/to/officecli.")
+
+
+def run(args: list[str]) -> tuple[int, str]:
+    completed = subprocess.run(
+        args,
+        check=False,
+        text=True,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.STDOUT,
+    )
+    return completed.returncode, completed.stdout
+
+
+def classify_issue(output: str) -> str:
+    text = output.lower()
+    if "validation passed" in text or "no errors found" in text:
+        return "ok"
+    if "validation error" in text or "found " in text and " validation error" in text:
+        return "schema"
+    if "placeholder" in text or "{{" in output or "<TODO>" in output:
+        return "content"
+    if "empty paragraph" in text or "missing first-line indent" in text:
+        return "format-review"
+    return "review"
+
+
+def qa_file(path: Path, cli: str) -> dict[str, object]:
+    suffix = path.suffix.lower()
+    if suffix not in OFFICE_EXTENSIONS:
+        raise ValueError(f"unsupported Office file extension: {path}")
+
+    result: dict[str, object] = {
+        "timestamp": datetime.now(timezone.utc).isoformat(),
+        "file": str(path),
+        "extension": suffix,
+        "officecli": cli,
+        "commands": [],
+    }
+
+    validate_code, validate_output = run([cli, "validate", str(path)])
+    result["commands"].append(
+        {
+            "name": "validate",
+            "exit_code": validate_code,
+            "summary": classify_issue(validate_output),
+            "output": validate_output.strip(),
+        }
+    )
+
+    issues_code, issues_output = run([cli, "view", str(path), "issues"])
+    result["commands"].append(
+        {
+            "name": "view issues",
+            "exit_code": issues_code,
+            "summary": classify_issue(issues_output),
+            "output": issues_output.strip(),
+        }
+    )
+
+    text_code, text_output = run([cli, "view", str(path), "text", "--max-lines", "120"])
+    result["commands"].append(
+        {
+            "name": "view text sample",
+            "exit_code": text_code,
+            "summary": "sample",
+            "output": text_output.strip(),
+        }
+    )
+
+    result["status"] = "pass" if validate_code == 0 else "fail"
+    return result
+
+
+def write_log(record: dict[str, object], log_path: Path) -> None:
+    log_path.parent.mkdir(parents=True, exist_ok=True)
+    with log_path.open("a", encoding="utf-8") as f:
+        f.write(json.dumps(record, ensure_ascii=False) + "\n")
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description="Rongzefu OfficeCLI QA logger")
+    parser.add_argument("files", nargs="+", help="Office files to inspect")
+    parser.add_argument("--log", default=str(DEFAULT_LOG), help="JSONL log path")
+    parser.add_argument("--json", action="store_true", help="print full JSON records")
+    args = parser.parse_args()
+
+    cli = officecli_path()
+    log_path = Path(args.log)
+    exit_code = 0
+    for file_name in args.files:
+        record = qa_file(Path(file_name), cli)
+        write_log(record, log_path)
+        if args.json:
+            print(json.dumps(record, ensure_ascii=False, indent=2))
+        else:
+            print(f"{record['status']}: {file_name} -> logged to {log_path}")
+        if record["status"] != "pass":
+            exit_code = 1
+    return exit_code
+
+
+if __name__ == "__main__":
+    sys.exit(main())
