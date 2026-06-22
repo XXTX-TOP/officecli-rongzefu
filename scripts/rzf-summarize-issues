@@ -7,9 +7,35 @@ import argparse
 import json
 from collections import Counter, defaultdict
 from pathlib import Path
+import re
 
 
 DEFAULT_LOG = Path(".officecli-rzf/issues.jsonl")
+
+ACTIONABLE_CONTENT_PATTERNS = [
+    "{{",
+    "}}",
+    "<todo>",
+    "todo:",
+    "lorem ipsum",
+    "update field to see",
+    "xxxx",
+    "tbd",
+]
+
+PROJECT_WARNING_PATTERNS = [
+    "empty paragraph",
+    "mixed cjk/latin punctuation",
+]
+
+PROJECT_WARNING_CONTEXT_PATTERNS = [
+    "文件编号",
+    "紧急程度",
+    "发文时间",
+    "湖南分公司",
+    "保温板发霉",
+    ".xlsx",
+]
 
 
 def load_records(path: Path) -> list[dict]:
@@ -31,7 +57,135 @@ def first_line(text: str) -> str:
 
 
 def issue_analysis(record: dict) -> dict:
-    return record.get("issue_analysis") or {}
+    analysis = record.get("issue_analysis")
+    if analysis:
+        return analysis
+    for command in record.get("commands", []):
+        if command.get("name") == "view issues":
+            return analyze_issues_output(command.get("output", ""))
+    return {}
+
+
+def extract_issue_counts(output: str) -> dict[str, int]:
+    counts: dict[str, int] = {}
+    found = re.search(r"Found\s+(\d+)\s+issue", output, flags=re.IGNORECASE)
+    if found:
+        counts["total"] = int(found.group(1))
+    for section, count in re.findall(r"([A-Za-z]+)\s+Issues\s+\((\d+)\)", output):
+        counts[section.lower()] = int(count)
+    return counts
+
+
+def parse_issue_blocks(output: str) -> list[dict[str, str]]:
+    issues: list[dict[str, str]] = []
+    current: dict[str, str] | None = None
+    detail_lines: list[str] = []
+    issue_re = re.compile(r"^\s+\[(?P<code>[A-Z]\d+)\]\s+(?P<path>[^:]+):\s+(?P<title>.+)$")
+    section_re = re.compile(r"^\s*[A-Za-z]+\s+Issues\s+\(\d+\):\s*$")
+
+    for line in output.splitlines():
+        match = issue_re.match(line)
+        if match:
+            if current is not None:
+                current["details"] = "\n".join(detail_lines).strip()
+                issues.append(current)
+            current = match.groupdict()
+            detail_lines = []
+            continue
+        if section_re.match(line):
+            continue
+        if current is not None:
+            detail_lines.append(line.rstrip())
+
+    if current is not None:
+        current["details"] = "\n".join(detail_lines).strip()
+        issues.append(current)
+    return issues
+
+
+def has_actionable_content(text: str) -> bool:
+    lowered = text.lower()
+    return any(pattern in lowered for pattern in ACTIONABLE_CONTENT_PATTERNS)
+
+
+def is_project_warning(title: str, details: str) -> bool:
+    lowered = f"{title}\n{details}".lower()
+    if any(pattern in lowered for pattern in PROJECT_WARNING_PATTERNS):
+        return True
+    if "consecutive spaces" in lowered:
+        return any(pattern.lower() in lowered for pattern in PROJECT_WARNING_CONTEXT_PATTERNS)
+    if "body paragraph missing first-line indent" in lowered:
+        return True
+    return False
+
+
+def classify_issue_block(issue: dict[str, str]) -> dict[str, object]:
+    title = issue.get("title", "")
+    details = issue.get("details", "")
+    combined = f"{title}\n{details}"
+    lowered = combined.lower()
+
+    if has_actionable_content(combined):
+        kind = "content-action"
+        fix_layer = "rongzefu-generator"
+        actionable = True
+        reason = "placeholder or unfinished text marker"
+    elif is_project_warning(title, details):
+        kind = "project-style-warning"
+        fix_layer = "qa-profile"
+        actionable = False
+        reason = "known Chinese formal-letter pattern"
+    elif "validation" in lowered or "invalid" in lowered or "corrupt" in lowered:
+        kind = "schema"
+        fix_layer = "source-or-generator"
+        actionable = True
+        reason = "document structure or schema risk"
+    elif "format" in lowered or "indent" in lowered or "spacing" in lowered:
+        kind = "format-review"
+        fix_layer = "rongzefu-generator"
+        actionable = True
+        reason = "format rule needs human or generator decision"
+    else:
+        kind = "review"
+        fix_layer = "human-review"
+        actionable = True
+        reason = "unclassified OfficeCLI issue"
+
+    return {
+        **issue,
+        "kind": kind,
+        "fix_layer": fix_layer,
+        "actionable": actionable,
+        "reason": reason,
+    }
+
+
+def analyze_issues_output(output: str) -> dict[str, object]:
+    counts = extract_issue_counts(output)
+    classified = [classify_issue_block(issue) for issue in parse_issue_blocks(output)]
+    actionable_count = sum(1 for issue in classified if issue["actionable"])
+    project_warning_count = sum(1 for issue in classified if issue["kind"] == "project-style-warning")
+    return {
+        "issue_count": counts.get("total", len(classified)),
+        "counts": counts,
+        "issues": classified,
+        "actionable_count": actionable_count,
+        "project_warning_count": project_warning_count,
+        "needs_officecli_fix": False,
+    }
+
+
+def qa_status(record: dict, analysis: dict) -> str:
+    existing = record.get("qa_status")
+    if existing:
+        return str(existing)
+    if record.get("status") != "pass":
+        return "fail-validation"
+    if int(analysis.get("actionable_count", 0) or 0) > 0:
+        return "pass-with-actionable-review"
+    if int(analysis.get("project_warning_count", 0) or 0) > 0:
+        return "pass-with-project-warnings"
+    return str(record.get("status", "unknown"))
 
 
 def issue_pattern_key(issue: dict) -> tuple[str, str, str, str]:
@@ -45,7 +199,7 @@ def issue_pattern_key(issue: dict) -> tuple[str, str, str, str]:
 
 def build_summary(records: list[dict]) -> str:
     by_status = Counter(record.get("status", "unknown") for record in records)
-    by_qa_status = Counter(record.get("qa_status", record.get("status", "unknown")) for record in records)
+    by_qa_status = Counter()
     by_file = defaultdict(list)
     by_command_summary = Counter()
     by_issue_kind = Counter()
@@ -56,9 +210,11 @@ def build_summary(records: list[dict]) -> str:
 
     for record in records:
         by_file[record.get("file", "")].append(record)
-        if record.get("actionable"):
-            actionable_records += 1
         analysis = issue_analysis(record)
+        current_qa_status = qa_status(record, analysis)
+        by_qa_status[current_qa_status] += 1
+        if record.get("actionable") or current_qa_status == "pass-with-actionable-review":
+            actionable_records += 1
         project_warning_total += int(analysis.get("project_warning_count", 0) or 0)
         for issue in analysis.get("issues", []):
             by_issue_kind[issue.get("kind", "unknown")] += 1
@@ -118,7 +274,7 @@ def build_summary(records: list[dict]) -> str:
     if repeated_files:
         for file_name, count, latest in repeated_files:
             lines.append(
-                f"- {count}x {file_name} -> latest `{latest.get('qa_status', latest.get('status', 'unknown'))}` at {latest.get('timestamp', '')}"
+                f"- {count}x {file_name} -> latest `{qa_status(latest, issue_analysis(latest))}` at {latest.get('timestamp', '')}"
             )
     else:
         lines.append("- no repeated file checks")
@@ -138,11 +294,15 @@ def build_summary(records: list[dict]) -> str:
         analysis = issue_analysis(latest)
         lines.append(f"### {file_name}")
         lines.append(f"- validation status: {latest.get('status', 'unknown')}")
-        lines.append(f"- qa status: {latest.get('qa_status', latest.get('status', 'unknown'))}")
+        lines.append(f"- qa status: {qa_status(latest, analysis)}")
         lines.append(f"- timestamp: {latest.get('timestamp', '')}")
-        lines.append(f"- actionable: {latest.get('actionable', False)}")
+        lines.append(
+            f"- actionable: {latest.get('actionable', bool(int(analysis.get('actionable_count', 0) or 0) > 0))}"
+        )
         lines.append(f"- known project warnings: {analysis.get('project_warning_count', 0)}")
         lines.append(f"- actionable findings: {analysis.get('actionable_count', 0)}")
+        if len(file_records) > 1:
+            lines.append(f"- repeated log entries: {len(file_records)}")
         for command in latest.get("commands", []):
             if command.get("summary") in {"ok", "sample"}:
                 continue

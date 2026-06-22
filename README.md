@@ -9,6 +9,7 @@
 - 能用 OfficeCLI 读取、校验、预览、导出、分析的，先走 OfficeCLI。
 - 处理过程中遇到的问题要记录到 `.officecli-rzf/issues.jsonl`，不要只做一次性口头备注。
 - 重复出现的问题要转成三类改进：OfficeCLI 源码、融泽府生成脚本、技能或 README 文档。
+- 同一文件的重复 QA 记录和跨文件重复样式告警，都要通过 `scripts/rzf-summarize-issues` 显式识别。
 - 本地 `officecli` 可执行文件要来自这个分支，但替换 `~/.local/bin/officecli` 前必须得到明确授权。
 - GitHub 仓库和本地工具链要一起迭代，不能只停留在临时文件。
 
