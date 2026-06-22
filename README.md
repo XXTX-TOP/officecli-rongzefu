@@ -54,7 +54,7 @@ scripts/rzf-install-local
 
 1. 先用 OfficeCLI 处理或检查真实 Office 文件。
 2. 用 `scripts/rzf-office-qa` 记录校验、问题列表和文本样本。
-3. 用 `scripts/rzf-summarize-issues` 汇总近期问题。
+3. 用 `scripts/rzf-summarize-issues` 汇总近期问题，重点看重复检查和重复警告模式。
 4. 判断问题归属：
    - 文件结构无效、解析失败、工具误报：改 OfficeCLI 源码或 QA 规则。
    - 函件格式、措辞、编号、落款、台账字段：改融泽府生成脚本。
@@ -74,7 +74,7 @@ scripts/rzf-install-local
 
 本仓库配合 Codex 自动化持续巡检：
 
-- 汇总 `.officecli-rzf/issues.jsonl`。
+- 汇总 `.officecli-rzf/issues.jsonl`，标出同一文件重复检查和高频问题模式。
 - 审核 README、技能文档、脚本和实际输出是否脱节。
 - 识别重复问题并给出低风险修复。
 - 修复后运行基本校验并推送到 GitHub。

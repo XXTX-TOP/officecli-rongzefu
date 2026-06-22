@@ -22,6 +22,12 @@
 
 处理：QA 日志现在记录 `qa_status`、`actionable`、`known_project_warning_count`、`issue_analysis` 和 `fix_layer`。
 
+### 重复问题不够醒目
+
+同一份函件多次复查、不同函件反复出现相同的中文正式函件警告时，如果汇总只看总量，就很难区分“新问题”与“已知噪音”。
+
+处理：`scripts/rzf-summarize-issues` 现在额外汇总重复文件检查和高频问题模式，优先帮助自动化判断是否只是重复的项目警告。
+
 ### 本机投入使用需要明确授权
 
 构建和推送源码不等于已经替换本机 `officecli`。替换 `/Users/xiongshijie/.local/bin/officecli` 会影响后续所有 Office 文件处理，因此必须在当前对话中得到明确授权后执行。

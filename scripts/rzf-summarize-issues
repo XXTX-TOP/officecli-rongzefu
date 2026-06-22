@@ -34,6 +34,15 @@ def issue_analysis(record: dict) -> dict:
     return record.get("issue_analysis") or {}
 
 
+def issue_pattern_key(issue: dict) -> tuple[str, str, str, str]:
+    return (
+        str(issue.get("kind", "unknown")),
+        str(issue.get("title", "unknown")).strip(),
+        str(issue.get("fix_layer", "unknown")).strip(),
+        str(issue.get("reason", "")).strip(),
+    )
+
+
 def build_summary(records: list[dict]) -> str:
     by_status = Counter(record.get("status", "unknown") for record in records)
     by_qa_status = Counter(record.get("qa_status", record.get("status", "unknown")) for record in records)
@@ -41,6 +50,7 @@ def build_summary(records: list[dict]) -> str:
     by_command_summary = Counter()
     by_issue_kind = Counter()
     by_fix_layer = Counter()
+    by_issue_pattern = Counter()
     actionable_records = 0
     project_warning_total = 0
 
@@ -53,6 +63,7 @@ def build_summary(records: list[dict]) -> str:
         for issue in analysis.get("issues", []):
             by_issue_kind[issue.get("kind", "unknown")] += 1
             by_fix_layer[issue.get("fix_layer", "unknown")] += 1
+            by_issue_pattern[issue_pattern_key(issue)] += 1
         for command in record.get("commands", []):
             summary = command.get("summary", "unknown")
             if summary not in {"ok", "sample"}:
@@ -98,6 +109,29 @@ def build_summary(records: list[dict]) -> str:
     else:
         lines.append("- no classified fix layers")
 
+    lines.extend(["", "## Repeated File Checks", ""])
+    repeated_files = [
+        (file_name, len(file_records), file_records[-1])
+        for file_name, file_records in sorted(by_file.items())
+        if len(file_records) > 1
+    ]
+    if repeated_files:
+        for file_name, count, latest in repeated_files:
+            lines.append(
+                f"- {count}x {file_name} -> latest `{latest.get('qa_status', latest.get('status', 'unknown'))}` at {latest.get('timestamp', '')}"
+            )
+    else:
+        lines.append("- no repeated file checks")
+
+    lines.extend(["", "## Repeated Issue Patterns", ""])
+    repeated_patterns = [(pattern, count) for pattern, count in by_issue_pattern.most_common() if count > 1]
+    if repeated_patterns:
+        for pattern, count in repeated_patterns[:10]:
+            kind, title, fix_layer, reason = pattern
+            lines.append(f"- {count}x {kind} -> {title} ({fix_layer}; {reason})")
+    else:
+        lines.append("- no repeated issue patterns")
+
     lines.extend(["", "## Latest By File", ""])
     for file_name, file_records in sorted(by_file.items()):
         latest = file_records[-1]
@@ -131,7 +165,9 @@ def build_summary(records: list[dict]) -> str:
     if by_issue_kind.get("format-review"):
         lines.append("- Convert repeated format reviews into generator defaults or explicit project exceptions.")
     if by_issue_kind.get("project-style-warning"):
-        lines.append("- Keep refining the Rongzefu QA profile so Chinese formal-letter patterns are not treated as tool failures.")
+        lines.append("- Keep refining the Rongzefu QA profile so repeated Chinese formal-letter warnings stay classified as project noise, not tool regressions.")
+    if repeated_files:
+        lines.append("- Collapse repeated checks on the same file when no actionable delta appears, so the log stays useful for trend review.")
     if not any(by_issue_kind.values()):
         lines.append("- No current issue queue.")
     lines.append("")

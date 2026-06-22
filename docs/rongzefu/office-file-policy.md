@@ -14,7 +14,8 @@ OfficeCLI toolchain.
 - Treat known Chinese formal-letter patterns as project style warnings unless
   they create a real delivery risk.
 - Summarize accumulated issues with `scripts/rzf-summarize-issues`, including
-  actionability and fix-layer ownership.
+  actionability, fix-layer ownership, repeated file checks, and repeated issue
+  patterns.
 - After source changes, build the fork and prepare local installation with
   `scripts/rzf-install-local`; replacing the active local binary requires
   explicit approval.
