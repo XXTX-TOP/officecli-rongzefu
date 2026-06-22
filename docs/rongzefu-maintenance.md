@@ -21,8 +21,13 @@ one-off manual cleanup.
 - Generated Word letters must pass `officecli validate` before delivery.
 - Template rewrites must preserve or normalize Word compatibility namespaces;
   invalid `mc:Ignorable` prefixes are treated as a generation bug.
+- Chinese formal letters can legitimately contain file-number spacing, signature
+  alignment, mixed CJK/Latin filenames, and numbered clauses; those should be
+  classified as project style warnings before treating them as source defects.
 - Non-interactive shells may not load `~/.zshrc`; wrappers should resolve
   `/Users/xiongshijie/.local/bin/officecli` explicitly when needed.
+- Replacing `/Users/xiongshijie/.local/bin/officecli` changes the active local
+  toolchain and must not happen without explicit approval in the current thread.
 
 ## Expected change loop
 
@@ -35,8 +40,19 @@ one-off manual cleanup.
 ## Automation entrypoints
 
 - `scripts/rzf-office-qa <file...>` records OfficeCLI validation, issue output,
-  and text samples to `.officecli-rzf/issues.jsonl`.
+  text samples, QA status, actionability, and fix-layer hints to
+  `.officecli-rzf/issues.jsonl`.
 - `scripts/rzf-summarize-issues` turns the JSONL log into
-  `.officecli-rzf/issue-summary.md`.
+  `.officecli-rzf/issue-summary.md`, including issue types, fix layers, and the
+  improvement queue.
 - `scripts/rzf-install-local` builds this fork and installs it as the local
   `officecli` when the .NET SDK is available.
+
+## Documentation touchpoints
+
+- `README.md` is the project-facing entrypoint and should be updated whenever
+  the working loop changes.
+- `docs/rongzefu/office-file-policy.md` states the default Office-file handling
+  rule.
+- `docs/rongzefu/officecli-gap-audit.md` records current shortcomings and the
+  next set of improvements.

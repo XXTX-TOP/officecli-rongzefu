@@ -11,16 +11,20 @@ OfficeCLI toolchain.
   recurring gap into an OfficeCLI improvement.
 - Log QA passes with `scripts/rzf-office-qa` so repeated issues can be promoted
   into source fixes or project generators.
-- Summarize accumulated issues with `scripts/rzf-summarize-issues`.
-- After source changes, build and install the fork with
-  `scripts/rzf-install-local`, then verify with `officecli --version` and the
-  relevant Office files.
+- Treat known Chinese formal-letter patterns as project style warnings unless
+  they create a real delivery risk.
+- Summarize accumulated issues with `scripts/rzf-summarize-issues`, including
+  actionability and fix-layer ownership.
+- After source changes, build the fork and prepare local installation with
+  `scripts/rzf-install-local`; replacing the active local binary requires
+  explicit approval.
 
 ## Iteration loop
 
 1. Process the Office artifact with OfficeCLI.
 2. Log schema, formatting, content, and workflow friction.
-3. Classify the fix layer: OfficeCLI source, Rongzefu generator, or skill docs.
+3. Classify the fix layer: OfficeCLI source, Rongzefu generator, QA profile, or
+   skill docs.
 4. Patch the right layer.
 5. Build or validate locally.
 6. Push the change to `XXTX-TOP/officecli-rongzefu`.

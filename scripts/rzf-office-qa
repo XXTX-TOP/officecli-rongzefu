@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
 """Run OfficeCLI QA for Rongzefu Office artifacts and log findings.
 
-The script is intentionally small and file-oriented. It records every QA pass as
-JSONL so recurring problems can become OfficeCLI fixes instead of one-off notes.
+The log is the memory of the OfficeCLI iteration loop. Each record keeps the
+raw OfficeCLI output plus a project-aware classification so repeated warnings
+can become source, generator, or documentation fixes.
 """
 
 from __future__ import annotations
@@ -10,6 +11,7 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -20,11 +22,37 @@ from pathlib import Path
 OFFICE_EXTENSIONS = {".docx", ".xlsx", ".pptx"}
 DEFAULT_LOG = Path(".officecli-rzf/issues.jsonl")
 
+ACTIONABLE_CONTENT_PATTERNS = [
+    "{{",
+    "}}",
+    "<todo>",
+    "todo:",
+    "lorem ipsum",
+    "update field to see",
+    "xxxx",
+    "tbd",
+]
+
+PROJECT_WARNING_PATTERNS = [
+    "empty paragraph",
+    "mixed cjk/latin punctuation",
+]
+
+PROJECT_WARNING_CONTEXT_PATTERNS = [
+    "文件编号",
+    "紧急程度",
+    "发文时间",
+    "湖南分公司",
+    "保温板发霉",
+    ".xlsx",
+]
+
 
 def officecli_path() -> str:
     configured = os.environ.get("OFFICECLI")
     candidates = [
         configured,
+        shutil.which(configured) if configured else None,
         shutil.which("officecli"),
         str(Path.home() / ".local" / "bin" / "officecli"),
     ]
@@ -45,17 +73,140 @@ def run(args: list[str]) -> tuple[int, str]:
     return completed.returncode, completed.stdout
 
 
-def classify_issue(output: str) -> str:
+def first_nonempty_line(text: str) -> str:
+    for line in text.splitlines():
+        stripped = line.strip()
+        if stripped:
+            return stripped
+    return ""
+
+
+def extract_issue_counts(output: str) -> dict[str, int]:
+    counts: dict[str, int] = {}
+    found = re.search(r"Found\s+(\d+)\s+issue", output, flags=re.IGNORECASE)
+    if found:
+        counts["total"] = int(found.group(1))
+    for section, count in re.findall(r"([A-Za-z]+)\s+Issues\s+\((\d+)\)", output):
+        counts[section.lower()] = int(count)
+    return counts
+
+
+def parse_issue_blocks(output: str) -> list[dict[str, str]]:
+    issues: list[dict[str, str]] = []
+    current: dict[str, str] | None = None
+    detail_lines: list[str] = []
+
+    issue_re = re.compile(r"^\s+\[(?P<code>[A-Z]\d+)\]\s+(?P<path>[^:]+):\s+(?P<title>.+)$")
+    section_re = re.compile(r"^\s*[A-Za-z]+\s+Issues\s+\(\d+\):\s*$")
+    for line in output.splitlines():
+        match = issue_re.match(line)
+        if match:
+            if current is not None:
+                current["details"] = "\n".join(detail_lines).strip()
+                issues.append(current)
+            current = match.groupdict()
+            detail_lines = []
+            continue
+        if section_re.match(line):
+            continue
+        if current is not None:
+            detail_lines.append(line.rstrip())
+
+    if current is not None:
+        current["details"] = "\n".join(detail_lines).strip()
+        issues.append(current)
+    return issues
+
+
+def has_actionable_content(text: str) -> bool:
+    lowered = text.lower()
+    return any(pattern in lowered for pattern in ACTIONABLE_CONTENT_PATTERNS)
+
+
+def is_project_warning(title: str, details: str) -> bool:
+    lowered = f"{title}\n{details}".lower()
+    if any(pattern in lowered for pattern in PROJECT_WARNING_PATTERNS):
+        return True
+    if "consecutive spaces" in lowered:
+        return any(pattern.lower() in lowered for pattern in PROJECT_WARNING_CONTEXT_PATTERNS)
+    if "body paragraph missing first-line indent" in lowered:
+        return True
+    return False
+
+
+def classify_issue_block(issue: dict[str, str]) -> dict[str, object]:
+    title = issue.get("title", "")
+    details = issue.get("details", "")
+    combined = f"{title}\n{details}"
+    lowered = combined.lower()
+
+    if has_actionable_content(combined):
+        kind = "content-action"
+        fix_layer = "rongzefu-generator"
+        actionable = True
+        reason = "placeholder or unfinished text marker"
+    elif is_project_warning(title, details):
+        kind = "project-style-warning"
+        fix_layer = "qa-profile"
+        actionable = False
+        reason = "known Chinese formal-letter pattern"
+    elif "validation" in lowered or "invalid" in lowered or "corrupt" in lowered:
+        kind = "schema"
+        fix_layer = "source-or-generator"
+        actionable = True
+        reason = "document structure or schema risk"
+    elif "format" in lowered or "indent" in lowered or "spacing" in lowered:
+        kind = "format-review"
+        fix_layer = "rongzefu-generator"
+        actionable = True
+        reason = "format rule needs human or generator decision"
+    else:
+        kind = "review"
+        fix_layer = "human-review"
+        actionable = True
+        reason = "unclassified OfficeCLI issue"
+
+    return {
+        **issue,
+        "kind": kind,
+        "fix_layer": fix_layer,
+        "actionable": actionable,
+        "reason": reason,
+    }
+
+
+def analyze_issues_output(output: str) -> dict[str, object]:
+    counts = extract_issue_counts(output)
+    raw_issues = parse_issue_blocks(output)
+    classified = [classify_issue_block(issue) for issue in raw_issues]
+    actionable_count = sum(1 for issue in classified if issue["actionable"])
+    project_warning_count = sum(1 for issue in classified if issue["kind"] == "project-style-warning")
+    needs_officecli_fix = any(issue["fix_layer"] == "officecli-source" for issue in classified)
+
+    return {
+        "issue_count": counts.get("total", len(classified)),
+        "counts": counts,
+        "issues": classified,
+        "actionable_count": actionable_count,
+        "project_warning_count": project_warning_count,
+        "needs_officecli_fix": needs_officecli_fix,
+    }
+
+
+def classify_command(name: str, exit_code: int, output: str) -> str:
     text = output.lower()
-    if "validation passed" in text or "no errors found" in text:
-        return "ok"
-    if "validation error" in text or "found " in text and " validation error" in text:
+    if name == "validate":
+        if exit_code == 0 and ("validation passed" in text or "no errors found" in text):
+            return "ok"
         return "schema"
-    if "placeholder" in text or "{{" in output or "<TODO>" in output:
-        return "content"
-    if "empty paragraph" in text or "missing first-line indent" in text:
-        return "format-review"
-    return "review"
+    if name == "view issues":
+        analysis = analyze_issues_output(output)
+        if analysis["issue_count"] == 0:
+            return "ok"
+        if analysis["actionable_count"] == 0:
+            return "project-style-warning"
+        return "actionable-review"
+    return "sample"
 
 
 def qa_file(path: Path, cli: str) -> dict[str, object]:
@@ -76,17 +227,20 @@ def qa_file(path: Path, cli: str) -> dict[str, object]:
         {
             "name": "validate",
             "exit_code": validate_code,
-            "summary": classify_issue(validate_output),
+            "summary": classify_command("validate", validate_code, validate_output),
+            "first_line": first_nonempty_line(validate_output),
             "output": validate_output.strip(),
         }
     )
 
     issues_code, issues_output = run([cli, "view", str(path), "issues"])
+    issues_analysis = analyze_issues_output(issues_output)
     result["commands"].append(
         {
             "name": "view issues",
             "exit_code": issues_code,
-            "summary": classify_issue(issues_output),
+            "summary": classify_command("view issues", issues_code, issues_output),
+            "first_line": first_nonempty_line(issues_output),
             "output": issues_output.strip(),
         }
     )
@@ -97,12 +251,28 @@ def qa_file(path: Path, cli: str) -> dict[str, object]:
             "name": "view text sample",
             "exit_code": text_code,
             "summary": "sample",
+            "first_line": first_nonempty_line(text_output),
             "output": text_output.strip(),
         }
     )
 
+    result["issue_analysis"] = issues_analysis
     result["status"] = "pass" if validate_code == 0 else "fail"
+    result["qa_status"] = qa_status(validate_code, issues_analysis)
+    result["actionable"] = validate_code != 0 or bool(issues_analysis["actionable_count"])
+    result["needs_officecli_fix"] = bool(issues_analysis["needs_officecli_fix"])
+    result["known_project_warning_count"] = issues_analysis["project_warning_count"]
     return result
+
+
+def qa_status(validate_code: int, issues_analysis: dict[str, object]) -> str:
+    if validate_code != 0:
+        return "fail-validation"
+    if int(issues_analysis["actionable_count"]) > 0:
+        return "pass-with-actionable-review"
+    if int(issues_analysis["project_warning_count"]) > 0:
+        return "pass-with-project-warnings"
+    return "pass"
 
 
 def write_log(record: dict[str, object], log_path: Path) -> None:
@@ -116,6 +286,11 @@ def main() -> int:
     parser.add_argument("files", nargs="+", help="Office files to inspect")
     parser.add_argument("--log", default=str(DEFAULT_LOG), help="JSONL log path")
     parser.add_argument("--json", action="store_true", help="print full JSON records")
+    parser.add_argument(
+        "--strict-issues",
+        action="store_true",
+        help="exit non-zero when actionable review issues remain",
+    )
     args = parser.parse_args()
 
     cli = officecli_path()
@@ -127,8 +302,8 @@ def main() -> int:
         if args.json:
             print(json.dumps(record, ensure_ascii=False, indent=2))
         else:
-            print(f"{record['status']}: {file_name} -> logged to {log_path}")
-        if record["status"] != "pass":
+            print(f"{record['qa_status']}: {file_name} -> logged to {log_path}")
+        if record["status"] != "pass" or (args.strict_issues and record["actionable"]):
             exit_code = 1
     return exit_code
 

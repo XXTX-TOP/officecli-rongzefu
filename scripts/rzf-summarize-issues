@@ -30,25 +30,51 @@ def first_line(text: str) -> str:
     return ""
 
 
+def issue_analysis(record: dict) -> dict:
+    return record.get("issue_analysis") or {}
+
+
 def build_summary(records: list[dict]) -> str:
     by_status = Counter(record.get("status", "unknown") for record in records)
+    by_qa_status = Counter(record.get("qa_status", record.get("status", "unknown")) for record in records)
     by_file = defaultdict(list)
-    by_kind = Counter()
+    by_command_summary = Counter()
+    by_issue_kind = Counter()
+    by_fix_layer = Counter()
+    actionable_records = 0
+    project_warning_total = 0
+
     for record in records:
         by_file[record.get("file", "")].append(record)
+        if record.get("actionable"):
+            actionable_records += 1
+        analysis = issue_analysis(record)
+        project_warning_total += int(analysis.get("project_warning_count", 0) or 0)
+        for issue in analysis.get("issues", []):
+            by_issue_kind[issue.get("kind", "unknown")] += 1
+            by_fix_layer[issue.get("fix_layer", "unknown")] += 1
         for command in record.get("commands", []):
             summary = command.get("summary", "unknown")
             if summary not in {"ok", "sample"}:
-                by_kind[summary] += 1
+                by_command_summary[summary] += 1
 
     lines = [
         "# Rongzefu OfficeCLI issue summary",
         "",
         f"Records: {len(records)}",
+        f"Actionable records: {actionable_records}",
+        f"Known project warning count: {project_warning_total}",
         "",
-        "## Status",
+        "## QA Status",
         "",
     ]
+    if by_qa_status:
+        for status, count in by_qa_status.most_common():
+            lines.append(f"- {status}: {count}")
+    else:
+        lines.append("- no records")
+
+    lines.extend(["", "## Validation Status", ""])
     if by_status:
         for status, count in by_status.most_common():
             lines.append(f"- {status}: {count}")
@@ -56,37 +82,59 @@ def build_summary(records: list[dict]) -> str:
         lines.append("- no records")
 
     lines.extend(["", "## Issue Types", ""])
-    if by_kind:
-        for kind, count in by_kind.most_common():
+    if by_issue_kind:
+        for kind, count in by_issue_kind.most_common():
+            lines.append(f"- {kind}: {count}")
+    elif by_command_summary:
+        for kind, count in by_command_summary.most_common():
             lines.append(f"- {kind}: {count}")
     else:
         lines.append("- no non-passing issue summaries")
 
+    lines.extend(["", "## Fix Layers", ""])
+    if by_fix_layer:
+        for layer, count in by_fix_layer.most_common():
+            lines.append(f"- {layer}: {count}")
+    else:
+        lines.append("- no classified fix layers")
+
     lines.extend(["", "## Latest By File", ""])
     for file_name, file_records in sorted(by_file.items()):
         latest = file_records[-1]
+        analysis = issue_analysis(latest)
         lines.append(f"### {file_name}")
-        lines.append(f"- latest status: {latest.get('status', 'unknown')}")
+        lines.append(f"- validation status: {latest.get('status', 'unknown')}")
+        lines.append(f"- qa status: {latest.get('qa_status', latest.get('status', 'unknown'))}")
         lines.append(f"- timestamp: {latest.get('timestamp', '')}")
+        lines.append(f"- actionable: {latest.get('actionable', False)}")
+        lines.append(f"- known project warnings: {analysis.get('project_warning_count', 0)}")
+        lines.append(f"- actionable findings: {analysis.get('actionable_count', 0)}")
         for command in latest.get("commands", []):
             if command.get("summary") in {"ok", "sample"}:
                 continue
             lines.append(f"- {command.get('name')}: {command.get('summary')}")
-            snippet = first_line(command.get("output", ""))
+            snippet = command.get("first_line") or first_line(command.get("output", ""))
             if snippet:
                 lines.append(f"  - first line: `{snippet}`")
+        issue_preview = analysis.get("issues", [])[:5]
+        for issue in issue_preview:
+            lines.append(
+                f"- issue {issue.get('code', '')}: {issue.get('kind', 'unknown')} -> {issue.get('fix_layer', 'unknown')}"
+            )
         lines.append("")
 
-    lines.extend(
-        [
-            "## Improvement Queue",
-            "",
-            "- Promote recurring schema failures to OfficeCLI source fixes.",
-            "- Promote project-only wording or layout findings to Rongzefu generators.",
-            "- Promote repeated operating rules to skills or documentation.",
-            "",
-        ]
-    )
+    lines.extend(["## Improvement Queue", ""])
+    if by_issue_kind.get("schema"):
+        lines.append("- Reproduce schema failures and decide whether the fix belongs in OfficeCLI source or the generator.")
+    if by_issue_kind.get("content-action"):
+        lines.append("- Remove placeholders or unfinished content markers from Rongzefu generators.")
+    if by_issue_kind.get("format-review"):
+        lines.append("- Convert repeated format reviews into generator defaults or explicit project exceptions.")
+    if by_issue_kind.get("project-style-warning"):
+        lines.append("- Keep refining the Rongzefu QA profile so Chinese formal-letter patterns are not treated as tool failures.")
+    if not any(by_issue_kind.values()):
+        lines.append("- No current issue queue.")
+    lines.append("")
     return "\n".join(lines)
 
 
