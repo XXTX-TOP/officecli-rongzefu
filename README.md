@@ -10,6 +10,7 @@
 - 处理过程中遇到的问题要记录到 `.officecli-rzf/issues.jsonl`，不要只做一次性口头备注。
 - 重复出现的问题要转成三类改进：OfficeCLI 源码、融泽府生成脚本、技能或 README 文档。
 - 同一文件的重复 QA 记录和跨文件重复样式告警，都要通过 `scripts/rzf-summarize-issues` 显式识别。
+- 工作区里新生成但尚未写入 QA 日志的 Office 文件，也要通过 `scripts/rzf-summarize-issues` 显式标出，避免把“没检”误看成“没问题”。
 - 本地 `officecli` 可执行文件要来自这个分支，但替换 `~/.local/bin/officecli` 前必须得到明确授权。
 - GitHub 仓库和本地工具链要一起迭代，不能只停留在临时文件。
 
@@ -56,6 +57,7 @@ scripts/rzf-install-local
 1. 先用 OfficeCLI 处理或检查真实 Office 文件。
 2. 用 `scripts/rzf-office-qa` 记录校验、问题列表和文本样本。
 3. 用 `scripts/rzf-summarize-issues` 汇总近期问题，重点看重复检查和重复警告模式。
+   同时关注“Recent Unlogged Office Files”段落，补齐还没进入 QA 日志的新文件。
 4. 判断问题归属：
    - 文件结构无效、解析失败、工具误报：改 OfficeCLI 源码或 QA 规则。
    - 函件格式、措辞、编号、落款、台账字段：改融泽府生成脚本。

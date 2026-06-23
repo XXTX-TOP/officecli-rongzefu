@@ -16,6 +16,8 @@ OfficeCLI toolchain.
 - Summarize accumulated issues with `scripts/rzf-summarize-issues`, including
   actionability, fix-layer ownership, repeated file checks, and repeated issue
   patterns.
+- Treat `Recent Unlogged Office Files` in the summary as a to-do list for fresh
+  artifacts that were created or updated after the latest logged QA pass.
 - After source changes, build the fork and prepare local installation with
   `scripts/rzf-install-local`; replacing the active local binary requires
   explicit approval.

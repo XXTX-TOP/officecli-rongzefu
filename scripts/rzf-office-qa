@@ -47,6 +47,19 @@ PROJECT_WARNING_CONTEXT_PATTERNS = [
     ".xlsx",
 ]
 
+PROJECT_WARNING_FORM_TOKENS = [
+    "□",
+    "☑",
+    "____________",
+    "提交资料：",
+    "业主签字：",
+    "客服初审意见：",
+    "现场照片：",
+    "物业经办人：",
+    "涉及风险：",
+    "物业已采取措施：",
+]
+
 
 def officecli_path() -> str:
     configured = os.environ.get("OFFICECLI")
@@ -123,13 +136,26 @@ def has_actionable_content(text: str) -> bool:
     return any(pattern in lowered for pattern in ACTIONABLE_CONTENT_PATTERNS)
 
 
+def extract_context(details: str) -> str:
+    match = re.search(r'Context:\s*"([^"]*)"', details)
+    return match.group(1) if match else ""
+
+
 def is_project_warning(title: str, details: str) -> bool:
     lowered = f"{title}\n{details}".lower()
     if any(pattern in lowered for pattern in PROJECT_WARNING_PATTERNS):
         return True
     if "consecutive spaces" in lowered:
-        return any(pattern.lower() in lowered for pattern in PROJECT_WARNING_CONTEXT_PATTERNS)
+        if any(pattern.lower() in lowered for pattern in PROJECT_WARNING_CONTEXT_PATTERNS):
+            return True
+        context = extract_context(details)
+        if not context.strip():
+            return True
+        if any(token in context for token in PROJECT_WARNING_FORM_TOKENS):
+            return True
     if "body paragraph missing first-line indent" in lowered:
+        return True
+    if "field written but not evaluated" in lowered and "{ page }" in lowered:
         return True
     return False
 
