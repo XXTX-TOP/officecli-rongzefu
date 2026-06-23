@@ -6,11 +6,13 @@ from __future__ import annotations
 import argparse
 import json
 from collections import Counter, defaultdict
+from datetime import datetime
 from pathlib import Path
 import re
 
 
 DEFAULT_LOG = Path(".officecli-rzf/issues.jsonl")
+OFFICE_EXTENSIONS = {".docx", ".xlsx", ".pptx"}
 
 ACTIONABLE_CONTENT_PATTERNS = [
     "{{",
@@ -37,6 +39,19 @@ PROJECT_WARNING_CONTEXT_PATTERNS = [
     ".xlsx",
 ]
 
+PROJECT_WARNING_FORM_TOKENS = [
+    "□",
+    "☑",
+    "____________",
+    "提交资料：",
+    "业主签字：",
+    "客服初审意见：",
+    "现场照片：",
+    "物业经办人：",
+    "涉及风险：",
+    "物业已采取措施：",
+]
+
 
 def load_records(path: Path) -> list[dict]:
     if not path.exists():
@@ -46,6 +61,41 @@ def load_records(path: Path) -> list[dict]:
         if line.strip():
             records.append(json.loads(line))
     return records
+
+
+def parse_timestamp(value: str) -> datetime | None:
+    if not value:
+        return None
+    normalized = value.replace("Z", "+00:00")
+    try:
+        return datetime.fromisoformat(normalized)
+    except ValueError:
+        return None
+
+
+def discover_recent_unlogged_files(records: list[dict], workspace_root: Path) -> list[Path]:
+    logged_files = {str(Path(record.get("file", "")).resolve()) for record in records if record.get("file")}
+    latest_logged_at = max(
+        (ts for ts in (parse_timestamp(str(record.get("timestamp", ""))) for record in records) if ts is not None),
+        default=None,
+    )
+    if latest_logged_at is None or not workspace_root.exists():
+        return []
+
+    recent_unlogged: list[Path] = []
+    for path in workspace_root.rglob("*"):
+        if not path.is_file() or path.suffix.lower() not in OFFICE_EXTENSIONS:
+            continue
+        if any(part.startswith(".") for part in path.parts):
+            continue
+        resolved = str(path.resolve())
+        if resolved in logged_files:
+            continue
+        modified_at = datetime.fromtimestamp(path.stat().st_mtime, tz=latest_logged_at.tzinfo)
+        if modified_at > latest_logged_at:
+            recent_unlogged.append(path)
+
+    return sorted(recent_unlogged, key=lambda item: item.stat().st_mtime, reverse=True)
 
 
 def first_line(text: str) -> str:
@@ -108,13 +158,26 @@ def has_actionable_content(text: str) -> bool:
     return any(pattern in lowered for pattern in ACTIONABLE_CONTENT_PATTERNS)
 
 
+def extract_context(details: str) -> str:
+    match = re.search(r'Context:\s*"([^"]*)"', details)
+    return match.group(1) if match else ""
+
+
 def is_project_warning(title: str, details: str) -> bool:
     lowered = f"{title}\n{details}".lower()
     if any(pattern in lowered for pattern in PROJECT_WARNING_PATTERNS):
         return True
     if "consecutive spaces" in lowered:
-        return any(pattern.lower() in lowered for pattern in PROJECT_WARNING_CONTEXT_PATTERNS)
+        if any(pattern.lower() in lowered for pattern in PROJECT_WARNING_CONTEXT_PATTERNS):
+            return True
+        context = extract_context(details)
+        if not context.strip():
+            return True
+        if any(token in context for token in PROJECT_WARNING_FORM_TOKENS):
+            return True
     if "body paragraph missing first-line indent" in lowered:
+        return True
+    if "field written but not evaluated" in lowered and "{ page }" in lowered:
         return True
     return False
 
@@ -197,7 +260,7 @@ def issue_pattern_key(issue: dict) -> tuple[str, str, str, str]:
     )
 
 
-def build_summary(records: list[dict]) -> str:
+def build_summary(records: list[dict], workspace_root: Path) -> str:
     by_status = Counter(record.get("status", "unknown") for record in records)
     by_qa_status = Counter()
     by_file = defaultdict(list)
@@ -213,6 +276,9 @@ def build_summary(records: list[dict]) -> str:
         analysis = issue_analysis(record)
         current_qa_status = qa_status(record, analysis)
         by_qa_status[current_qa_status] += 1
+        if current_qa_status == "fail-validation":
+            by_issue_kind["validation-schema"] += 1
+            by_fix_layer["source-or-generator"] += 1
         if record.get("actionable") or current_qa_status == "pass-with-actionable-review":
             actionable_records += 1
         project_warning_total += int(analysis.get("project_warning_count", 0) or 0)
@@ -224,6 +290,12 @@ def build_summary(records: list[dict]) -> str:
             summary = command.get("summary", "unknown")
             if summary not in {"ok", "sample"}:
                 by_command_summary[summary] += 1
+
+    recent_unlogged_files = discover_recent_unlogged_files(records, workspace_root)
+    latest_records = [file_records[-1] for _, file_records in sorted(by_file.items())]
+    latest_qa_status = Counter()
+    for record in latest_records:
+        latest_qa_status[qa_status(record, issue_analysis(record))] += 1
 
     lines = [
         "# Rongzefu OfficeCLI issue summary",
@@ -240,6 +312,13 @@ def build_summary(records: list[dict]) -> str:
             lines.append(f"- {status}: {count}")
     else:
         lines.append("- no records")
+
+    lines.extend(["", "## Latest QA Status By File", ""])
+    if latest_qa_status:
+        for status, count in latest_qa_status.most_common():
+            lines.append(f"- {status}: {count}")
+    else:
+        lines.append("- no latest file states")
 
     lines.extend(["", "## Validation Status", ""])
     if by_status:
@@ -278,6 +357,15 @@ def build_summary(records: list[dict]) -> str:
             )
     else:
         lines.append("- no repeated file checks")
+
+    lines.extend(["", "## Recent Unlogged Office Files", ""])
+    if recent_unlogged_files:
+        for path in recent_unlogged_files[:20]:
+            lines.append(f"- {path}")
+        if len(recent_unlogged_files) > 20:
+            lines.append(f"- ... and {len(recent_unlogged_files) - 20} more")
+    else:
+        lines.append("- no newer unlogged Office files found")
 
     lines.extend(["", "## Repeated Issue Patterns", ""])
     repeated_patterns = [(pattern, count) for pattern, count in by_issue_pattern.most_common() if count > 1]
@@ -318,7 +406,7 @@ def build_summary(records: list[dict]) -> str:
         lines.append("")
 
     lines.extend(["## Improvement Queue", ""])
-    if by_issue_kind.get("schema"):
+    if by_issue_kind.get("schema") or by_issue_kind.get("validation-schema"):
         lines.append("- Reproduce schema failures and decide whether the fix belongs in OfficeCLI source or the generator.")
     if by_issue_kind.get("content-action"):
         lines.append("- Remove placeholders or unfinished content markers from Rongzefu generators.")
@@ -328,6 +416,8 @@ def build_summary(records: list[dict]) -> str:
         lines.append("- Keep refining the Rongzefu QA profile so repeated Chinese formal-letter warnings stay classified as project noise, not tool regressions.")
     if repeated_files:
         lines.append("- Collapse repeated checks on the same file when no actionable delta appears, so the log stays useful for trend review.")
+    if recent_unlogged_files:
+        lines.append("- Run `scripts/rzf-office-qa` on newer unlogged Office files before treating the current summary as complete.")
     if not any(by_issue_kind.values()):
         lines.append("- No current issue queue.")
     lines.append("")
@@ -342,10 +432,15 @@ def main() -> int:
         default=".officecli-rzf/issue-summary.md",
         help="Markdown summary output path",
     )
+    parser.add_argument(
+        "--workspace-root",
+        default="..",
+        help="Workspace root to scan for newer Office files not yet present in the QA log",
+    )
     args = parser.parse_args()
 
     records = load_records(Path(args.log))
-    summary = build_summary(records)
+    summary = build_summary(records, Path(args.workspace_root).resolve())
     out_path = Path(args.out)
     out_path.parent.mkdir(parents=True, exist_ok=True)
     out_path.write_text(summary, encoding="utf-8")

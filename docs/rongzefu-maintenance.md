@@ -21,6 +21,8 @@ one-off manual cleanup.
 - Generated Word letters must pass `officecli validate` before delivery.
 - Template rewrites must preserve or normalize Word compatibility namespaces;
   invalid `mc:Ignorable` prefixes are treated as a generation bug.
+- If an older generated `.docx` suddenly fails with undefined `mc:Ignorable`
+  prefixes, rerun the current generator before blaming OfficeCLI source.
 - Chinese formal letters can legitimately contain file-number spacing, signature
   alignment, mixed CJK/Latin filenames, and numbered clauses; those should be
   classified as project style warnings before treating them as source defects.
