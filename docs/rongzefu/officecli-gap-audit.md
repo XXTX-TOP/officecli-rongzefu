@@ -40,6 +40,12 @@
 
 处理：`scripts/rzf-summarize-issues` 现在会扫描工作区内晚于最新日志时间的 `.docx`、`.xlsx`、`.pptx` 文件，并在摘要里单列 `Recent Unlogged Office Files`，提醒先补 QA 再判断是否有新缺口。
 
+### QA 脚本默认路径曾依赖当前目录
+
+自动化有时会从融泽府工作区根目录直接调用仓库里的 `scripts/rzf-office-qa` 或 `scripts/rzf-summarize-issues`。旧实现把 `.officecli-rzf/issues.jsonl` 和 `issue-summary.md` 解析为当前目录相对路径，导致脚本能运行但会读到空日志，或者把摘要写到仓库外，误导后续判断。
+
+处理：两个脚本的默认日志、摘要和工作区根路径已改成按仓库自身定位；从仓库外调用时也会继续读写 `officecli-rongzefu/.officecli-rzf/`。其中 `scripts/rzf-summarize-issues` 还新增了 `--print`，便于自动化直接读取 Markdown 正文而不是只看到输出路径。
+
 ### 本机投入使用需要明确授权
 
 构建和推送源码不等于已经替换本机 `officecli`。替换 `/Users/xiongshijie/.local/bin/officecli` 会影响后续所有 Office 文件处理，因此必须在当前对话中得到明确授权后执行。

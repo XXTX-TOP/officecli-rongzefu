@@ -20,7 +20,9 @@ from pathlib import Path
 
 
 OFFICE_EXTENSIONS = {".docx", ".xlsx", ".pptx"}
-DEFAULT_LOG = Path(".officecli-rzf/issues.jsonl")
+SCRIPT_DIR = Path(__file__).resolve().parent
+REPO_ROOT = SCRIPT_DIR.parent
+DEFAULT_LOG = REPO_ROOT / ".officecli-rzf" / "issues.jsonl"
 
 ACTIONABLE_CONTENT_PATTERNS = [
     "{{",

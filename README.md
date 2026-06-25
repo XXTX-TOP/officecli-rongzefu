@@ -41,7 +41,15 @@ scripts/rzf-office-qa "/path/to/a.docx" "/path/to/b.xlsx" "/path/to/c.pptx"
 生成问题汇总：
 
 ```bash
-scripts/rzf-summarize-issues
+scripts/rzf-summarize-issues --print
+```
+
+默认会把 Markdown 摘要写到 `officecli-rongzefu/.officecli-rzf/issue-summary.md`，并先在终端打印该路径；加 `--print` 会同时把摘要正文打印出来。
+
+也可以从仓库外直接调用，默认仍会写回本仓库的 `.officecli-rzf/`：
+
+```bash
+/Users/xiongshijie/Documents/融泽府问题汇总/officecli-rongzefu/scripts/rzf-summarize-issues --print
 ```
 
 构建并安装本分支到本机：
@@ -71,6 +79,7 @@ scripts/rzf-install-local
 - Word 生成脚本要保留或规范化 `mc:Ignorable`，否则 `officecli validate` 会报结构问题。
 - 中文正式函件里，文件编号行、发文时间、公司落款、中文正文夹带楼栋户号和 Excel 文件名，会触发上游通用的格式提示。这些不一定是错误，要在融泽府 QA 规则里单独归类。
 - 非交互终端不一定加载 `~/.zshrc`，脚本里要显式查找 `/Users/xiongshijie/.local/bin/officecli`。
+- `scripts/rzf-office-qa` 和 `scripts/rzf-summarize-issues` 的默认日志与摘要路径现在按仓库自身定位，不再依赖调用时的当前目录。
 - 本仓库已经裁掉上游大体积展示素材，所以 README 不能再引用 `assets/` 里的宣传图。
 
 ## 自动化方向

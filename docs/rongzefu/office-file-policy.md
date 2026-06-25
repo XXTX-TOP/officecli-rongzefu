@@ -16,6 +16,12 @@ OfficeCLI toolchain.
 - Summarize accumulated issues with `scripts/rzf-summarize-issues`, including
   actionability, fix-layer ownership, repeated file checks, and repeated issue
   patterns.
+- The Rongzefu helper scripts resolve their default log and summary paths from
+  the repository itself, so they can be called from the workspace root without
+  silently creating a second `.officecli-rzf/`.
+- Read the generated summary from `.officecli-rzf/issue-summary.md`, or run
+  `scripts/rzf-summarize-issues --print` when the current terminal session
+  should display the Markdown directly.
 - Treat `Recent Unlogged Office Files` in the summary as a to-do list for fresh
   artifacts that were created or updated after the latest logged QA pass.
 - After source changes, build the fork and prepare local installation with

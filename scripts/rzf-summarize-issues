@@ -11,7 +11,11 @@ from pathlib import Path
 import re
 
 
-DEFAULT_LOG = Path(".officecli-rzf/issues.jsonl")
+SCRIPT_DIR = Path(__file__).resolve().parent
+REPO_ROOT = SCRIPT_DIR.parent
+DEFAULT_LOG = REPO_ROOT / ".officecli-rzf" / "issues.jsonl"
+DEFAULT_OUT = REPO_ROOT / ".officecli-rzf" / "issue-summary.md"
+DEFAULT_WORKSPACE_ROOT = REPO_ROOT.parent
 OFFICE_EXTENSIONS = {".docx", ".xlsx", ".pptx"}
 
 ACTIONABLE_CONTENT_PATTERNS = [
@@ -429,13 +433,19 @@ def main() -> int:
     parser.add_argument("--log", default=str(DEFAULT_LOG), help="JSONL log path")
     parser.add_argument(
         "--out",
-        default=".officecli-rzf/issue-summary.md",
+        default=str(DEFAULT_OUT),
         help="Markdown summary output path",
     )
     parser.add_argument(
         "--workspace-root",
-        default="..",
+        default=str(DEFAULT_WORKSPACE_ROOT),
         help="Workspace root to scan for newer Office files not yet present in the QA log",
+    )
+    parser.add_argument(
+        "--print",
+        action="store_true",
+        dest="print_summary",
+        help="Print the generated Markdown summary to stdout after writing it",
     )
     args = parser.parse_args()
 
@@ -445,6 +455,9 @@ def main() -> int:
     out_path.parent.mkdir(parents=True, exist_ok=True)
     out_path.write_text(summary, encoding="utf-8")
     print(out_path)
+    if args.print_summary:
+        print()
+        print(summary)
     return 0
 
 
