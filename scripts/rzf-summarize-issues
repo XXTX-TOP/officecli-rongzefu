@@ -274,6 +274,16 @@ def file_state_signature(record: dict) -> tuple[str, str, int, int]:
     )
 
 
+def repeated_file_delta(file_records: list[dict]) -> str:
+    if len(file_records) < 2:
+        return "single-check"
+    previous_signature = file_state_signature(file_records[-2])
+    latest_signature = file_state_signature(file_records[-1])
+    if previous_signature == latest_signature:
+        return "no-delta-recheck"
+    return "changed"
+
+
 def build_summary(records: list[dict], workspace_root: Path) -> str:
     by_status = Counter(record.get("status", "unknown") for record in records)
     by_qa_status = Counter()
@@ -360,14 +370,19 @@ def build_summary(records: list[dict], workspace_root: Path) -> str:
 
     lines.extend(["", "## Repeated File Checks", ""])
     repeated_files = [
-        (file_name, len(file_records), file_records[-1])
+        (file_name, len(file_records), file_records[-1], repeated_file_delta(file_records))
         for file_name, file_records in sorted(by_file.items())
         if len(file_records) > 1
     ]
     if repeated_files:
-        for file_name, count, latest in repeated_files:
+        stable_repeat_count = sum(1 for _, _, _, delta in repeated_files if delta == "no-delta-recheck")
+        changed_repeat_count = sum(1 for _, _, _, delta in repeated_files if delta == "changed")
+        lines.append(f"- no-delta rechecks: {stable_repeat_count}")
+        lines.append(f"- changed repeat checks: {changed_repeat_count}")
+        for file_name, count, latest, delta in repeated_files:
+            delta_note = "no delta vs previous" if delta == "no-delta-recheck" else "latest signal changed"
             lines.append(
-                f"- {count}x {file_name} -> latest `{qa_status(latest, issue_analysis(latest))}` at {latest.get('timestamp', '')}"
+                f"- {count}x {file_name} -> latest `{qa_status(latest, issue_analysis(latest))}` at {latest.get('timestamp', '')} ({delta_note})"
             )
     else:
         lines.append("- no repeated file checks")
@@ -447,7 +462,7 @@ def build_summary(records: list[dict], workspace_root: Path) -> str:
     if by_issue_kind.get("project-style-warning"):
         lines.append("- Keep refining the Rongzefu QA profile so repeated Chinese formal-letter warnings stay classified as project noise, not tool regressions.")
     if repeated_files:
-        lines.append("- Collapse repeated checks on the same file when no actionable delta appears, so the log stays useful for trend review.")
+        lines.append("- Use the no-delta recheck signal to avoid treating identical repeat QA runs as fresh progress.")
     if stable_repeated_files:
         lines.append("- Reduce stable repeated file checks when the latest QA state is unchanged, unless a source, generator, or QA-rule change was made.")
     if recent_unlogged_files:
