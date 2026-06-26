@@ -264,6 +264,16 @@ def issue_pattern_key(issue: dict) -> tuple[str, str, str, str]:
     )
 
 
+def file_state_signature(record: dict) -> tuple[str, str, int, int]:
+    analysis = issue_analysis(record)
+    return (
+        str(record.get("status", "unknown")),
+        qa_status(record, analysis),
+        int(analysis.get("actionable_count", 0) or 0),
+        int(analysis.get("project_warning_count", 0) or 0),
+    )
+
+
 def build_summary(records: list[dict], workspace_root: Path) -> str:
     by_status = Counter(record.get("status", "unknown") for record in records)
     by_qa_status = Counter()
@@ -362,6 +372,24 @@ def build_summary(records: list[dict], workspace_root: Path) -> str:
     else:
         lines.append("- no repeated file checks")
 
+    lines.extend(["", "## Stable Repeated File Checks", ""])
+    stable_repeated_files = []
+    for file_name, file_records in sorted(by_file.items()):
+        if len(file_records) < 2:
+            continue
+        signatures = {file_state_signature(record) for record in file_records}
+        if len(signatures) != 1:
+            continue
+        latest = file_records[-1]
+        stable_repeated_files.append((file_name, len(file_records), latest))
+    if stable_repeated_files:
+        for file_name, count, latest in stable_repeated_files:
+            lines.append(
+                f"- {count}x {file_name} -> unchanged `{qa_status(latest, issue_analysis(latest))}` latest at {latest.get('timestamp', '')}"
+            )
+    else:
+        lines.append("- no stable repeated file checks")
+
     lines.extend(["", "## Recent Unlogged Office Files", ""])
     if recent_unlogged_files:
         for path in recent_unlogged_files[:20]:
@@ -420,6 +448,8 @@ def build_summary(records: list[dict], workspace_root: Path) -> str:
         lines.append("- Keep refining the Rongzefu QA profile so repeated Chinese formal-letter warnings stay classified as project noise, not tool regressions.")
     if repeated_files:
         lines.append("- Collapse repeated checks on the same file when no actionable delta appears, so the log stays useful for trend review.")
+    if stable_repeated_files:
+        lines.append("- Reduce stable repeated file checks when the latest QA state is unchanged, unless a source, generator, or QA-rule change was made.")
     if recent_unlogged_files:
         lines.append("- Run `scripts/rzf-office-qa` on newer unlogged Office files before treating the current summary as complete.")
     if not any(by_issue_kind.values()):

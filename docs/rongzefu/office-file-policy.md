@@ -16,6 +16,9 @@ OfficeCLI toolchain.
 - Summarize accumulated issues with `scripts/rzf-summarize-issues`, including
   actionability, fix-layer ownership, repeated file checks, and repeated issue
   patterns.
+- Treat `Stable Repeated File Checks` as a signal that the same file was
+  re-QA'd without a state change; do not read that as fresh progress unless a
+  source, generator, or QA-rule change happened in between.
 - The Rongzefu helper scripts resolve their default log and summary paths from
   the repository itself, so they can be called from the workspace root without
   silently creating a second `.officecli-rzf/`.
