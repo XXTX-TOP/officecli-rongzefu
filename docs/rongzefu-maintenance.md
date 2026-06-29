@@ -23,6 +23,9 @@ one-off manual cleanup.
   invalid `mc:Ignorable` prefixes are treated as a generation bug.
 - If an older generated `.docx` suddenly fails with undefined `mc:Ignorable`
   prefixes, rerun the current generator before blaming OfficeCLI source.
+- If the same file stays `fail-validation` across repeated unchanged QA runs,
+  treat it as a historical regeneration candidate and surface that status in
+  the summary before opening a new source-fix task.
 - Chinese formal letters can legitimately contain file-number spacing, signature
   alignment, mixed CJK/Latin filenames, and numbered clauses; those should be
   classified as project style warnings before treating them as source defects.

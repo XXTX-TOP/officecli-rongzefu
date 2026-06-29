@@ -421,6 +421,21 @@ def build_summary(records: list[dict], workspace_root: Path) -> str:
     else:
         lines.append("- no stable repeated file checks")
 
+    lines.extend(["", "## Historical Regeneration Candidates", ""])
+    regeneration_candidates = []
+    for file_name, count, latest in stable_repeated_files:
+        latest_analysis = issue_analysis(latest)
+        if qa_status(latest, latest_analysis) != "fail-validation":
+            continue
+        regeneration_candidates.append((file_name, count, latest))
+    if regeneration_candidates:
+        for file_name, count, latest in regeneration_candidates:
+            lines.append(
+                f"- {count}x {file_name} -> unchanged `fail-validation` latest at {latest.get('timestamp', '')}; rerun the current generator or rebuild from the latest editable source before blaming OfficeCLI source"
+            )
+    else:
+        lines.append("- no stable fail-validation files waiting for regeneration")
+
     lines.extend(["", "## Recent Unlogged Office Files", ""])
     if recent_unlogged_files:
         for path in recent_unlogged_files[:20]:
@@ -481,6 +496,8 @@ def build_summary(records: list[dict], workspace_root: Path) -> str:
         lines.append("- Use the no-delta recheck signal to avoid treating identical repeat QA runs as fresh progress.")
     if stable_repeated_files:
         lines.append("- Reduce stable repeated file checks when the latest QA state is unchanged, unless a source, generator, or QA-rule change was made.")
+    if regeneration_candidates:
+        lines.append("- Rebuild historical regeneration candidates from the current generator or latest editable source before opening a new OfficeCLI source fix.")
     if recent_unlogged_files:
         lines.append("- Run `scripts/rzf-office-qa` on newer unlogged Office files before treating the current summary as complete.")
     if latest_actionable_records:

@@ -40,6 +40,12 @@
 
 处理：`scripts/rzf-summarize-issues` 现在额外输出 `Stable Repeated File Checks`，把多次复检且验证状态、QA 状态、可操作问题数、项目警告数都未变化的文件单独列出来。
 
+### 历史失效件缺少“优先重生成”提示
+
+像 `关于定期函告融泽府项目电梯前期问题统计情况的函_20260621.docx` 这类旧批次文件，可能会稳定停留在 `fail-validation`，但当前生成器已经能够在隔离目录重建出可通过 `officecli validate` 的同名函件。旧摘要虽然会把它列进 `Current actionable files`，但还不够直接，自动化仍可能先去怀疑 OfficeCLI 源码。
+
+处理：`scripts/rzf-summarize-issues` 现在额外输出 `Historical Regeneration Candidates`，把“多次复检无变化且仍 `fail-validation`”的历史文件单独抬出来，明确提示先按当前生成器或最新可编辑源重生成，再决定是否需要源码修复。
+
 ### 历史可处理记录容易被误读成当前待办
 
 摘要顶部原有 `Actionable records` 统计的是整个日志历史中出现过多少条可处理记录，不区分这些记录对应的文件当前是否已经恢复正常。随着同一文件被重新 QA 或旧问题被后续版本覆盖，这个数字会高于“当前仍待处理的文件数”，容易让自动化把历史问题误判成现状。
