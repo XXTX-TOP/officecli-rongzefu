@@ -16,6 +16,8 @@ OfficeCLI toolchain.
 - Summarize accumulated issues with `scripts/rzf-summarize-issues`, including
   actionability, fix-layer ownership, repeated file checks, and repeated issue
   patterns.
+- Treat `Actionable records` as historical log volume, and use `Current
+  Actionable Files` to decide what still needs work in the latest file state.
 - Treat `Stable Repeated File Checks` as a signal that the same file was
   re-QA'd without a state change; do not read that as fresh progress unless a
   source, generator, or QA-rule change happened in between.

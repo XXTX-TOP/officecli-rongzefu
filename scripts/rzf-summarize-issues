@@ -318,14 +318,20 @@ def build_summary(records: list[dict], workspace_root: Path) -> str:
     recent_unlogged_files = discover_recent_unlogged_files(records, workspace_root)
     latest_records = [file_records[-1] for _, file_records in sorted(by_file.items())]
     latest_qa_status = Counter()
+    latest_actionable_records: list[dict] = []
     for record in latest_records:
-        latest_qa_status[qa_status(record, issue_analysis(record))] += 1
+        analysis = issue_analysis(record)
+        current_qa_status = qa_status(record, analysis)
+        latest_qa_status[current_qa_status] += 1
+        if current_qa_status in {"fail-validation", "pass-with-actionable-review"}:
+            latest_actionable_records.append(record)
 
     lines = [
         "# Rongzefu OfficeCLI issue summary",
         "",
         f"Records: {len(records)}",
         f"Actionable records: {actionable_records}",
+        f"Current actionable files: {len(latest_actionable_records)}",
         f"Known project warning count: {project_warning_total}",
         "",
         "## QA Status",
@@ -343,6 +349,16 @@ def build_summary(records: list[dict], workspace_root: Path) -> str:
             lines.append(f"- {status}: {count}")
     else:
         lines.append("- no latest file states")
+
+    lines.extend(["", "## Current Actionable Files", ""])
+    if latest_actionable_records:
+        for record in latest_actionable_records:
+            analysis = issue_analysis(record)
+            lines.append(
+                f"- {record.get('file', '')} -> `{qa_status(record, analysis)}` at {record.get('timestamp', '')}"
+            )
+    else:
+        lines.append("- no current actionable files")
 
     lines.extend(["", "## Validation Status", ""])
     if by_status:
@@ -467,6 +483,8 @@ def build_summary(records: list[dict], workspace_root: Path) -> str:
         lines.append("- Reduce stable repeated file checks when the latest QA state is unchanged, unless a source, generator, or QA-rule change was made.")
     if recent_unlogged_files:
         lines.append("- Run `scripts/rzf-office-qa` on newer unlogged Office files before treating the current summary as complete.")
+    if latest_actionable_records:
+        lines.append("- Prioritize fixes for files that still appear under `Current Actionable Files`; historical actionable records may already be superseded.")
     if not any(by_issue_kind.values()):
         lines.append("- No current issue queue.")
     lines.append("")
