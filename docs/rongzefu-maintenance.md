@@ -26,6 +26,17 @@ one-off manual cleanup.
 - If the same file stays `fail-validation` across repeated unchanged QA runs,
   treat it as a historical regeneration candidate and surface that status in
   the summary before opening a new source-fix task.
+- For the recurring `2026-06-21` elevator letters, reproduce historical
+  regeneration checks in `/private/tmp` before opening a new OfficeCLI bug.
+  Example:
+  `python3 - <<'PY'`
+  `import sys; from pathlib import Path; sys.path.insert(0, '/Users/xiongshijie/Documents/融泽府问题汇总')`
+  `import generate_daily_letters as gdl; import tools.generate_20260621_letters as mod`
+  `Path('/private/tmp/rzf-regen-check').mkdir(parents=True, exist_ok=True); gdl.OUTPUT_DIR = '/private/tmp/rzf-regen-check'`
+  `print(gdl.write_docx(mod.letters[0])[0])`
+  `PY`
+  then run
+  `tools/officecli_rzf.sh validate '/private/tmp/rzf-regen-check/关于定期函告融泽府项目电梯前期问题统计情况的函_20260621.docx'`.
 - Chinese formal letters can legitimately contain file-number spacing, signature
   alignment, mixed CJK/Latin filenames, and numbered clauses; those should be
   classified as project style warnings before treating them as source defects.
@@ -50,6 +61,10 @@ one-off manual cleanup.
 - `scripts/rzf-summarize-issues` turns the JSONL log into
   `.officecli-rzf/issue-summary.md`, including issue types, fix layers, and the
   improvement queue.
+- The summary now distinguishes post-cutoff unlogged files from recent backlog:
+  `Recent Unlogged Office Files` is for artifacts newer than the latest logged
+  QA pass, while `Recent Unlogged Backlog` catches workspace artifacts modified
+  shortly before that cutoff but never logged.
 - `scripts/rzf-install-local` builds this fork and installs it as the local
   `officecli` when the .NET SDK is available.
 
