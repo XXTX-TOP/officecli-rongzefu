@@ -16,6 +16,12 @@
 
 处理：`scripts/rzf-office-qa` 已增加项目化分类，把这类提示归到 `project-style-warning`，避免误判为 OfficeCLI 源码问题。
 
+### 合同签章栏对齐空格曾被误判为待处理问题
+
+2026年6月30日补跑 `outputs/contracts_20260630/` 下两份电梯合同文档时，`officecli view issues` 把 `甲方(盖章) :                 乙方(盖章):` 和 `签订日期：                    签订日期：` 这类签章栏对齐空格判成 `review`，导致摘要把合同初稿误列入 `Current Actionable Files`。这类空格属于合同签章栏的排版占位，不应默认升级为源码或生成器缺陷。
+
+处理：融泽府 QA profile 已把合同签章栏、签订日期、法定代表人/委托代理人等对齐占位纳入 `project-style-warning` 识别范围；后续若同类文档再次出现，仅在存在真实交付风险时再转为可处理问题。
+
 ### 问题日志原来缺少修复归属
 
 早期日志只能看到 `format-review` 或 `review`，不能判断该改 OfficeCLI 源码、生成脚本、QA 规则，还是只需要人工确认。

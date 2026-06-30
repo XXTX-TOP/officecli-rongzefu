@@ -40,6 +40,9 @@ one-off manual cleanup.
 - Chinese formal letters can legitimately contain file-number spacing, signature
   alignment, mixed CJK/Latin filenames, and numbered clauses; those should be
   classified as project style warnings before treating them as source defects.
+- Rongzefu contract drafts can also contain stamp blocks, sign-date placeholders,
+  and aligned signature lines with deliberate spacing; those should stay in the
+  local QA profile unless they create a real delivery risk.
 - Non-interactive shells may not load `~/.zshrc`; wrappers should resolve
   `/Users/xiongshijie/.local/bin/officecli` explicitly when needed.
 - Replacing `/Users/xiongshijie/.local/bin/officecli` changes the active local
