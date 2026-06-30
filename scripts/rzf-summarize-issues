@@ -17,6 +17,7 @@ DEFAULT_LOG = REPO_ROOT / ".officecli-rzf" / "issues.jsonl"
 DEFAULT_OUT = REPO_ROOT / ".officecli-rzf" / "issue-summary.md"
 DEFAULT_WORKSPACE_ROOT = REPO_ROOT.parent
 OFFICE_EXTENSIONS = {".docx", ".xlsx", ".pptx"}
+RECENT_BACKLOG_WINDOW_DAYS = 7
 
 ACTIONABLE_CONTENT_PATTERNS = [
     "{{",
@@ -77,6 +78,16 @@ def parse_timestamp(value: str) -> datetime | None:
         return None
 
 
+def should_scan_workspace_file(path: Path) -> bool:
+    if not path.is_file() or path.suffix.lower() not in OFFICE_EXTENSIONS:
+        return False
+    if any(part.startswith(".") for part in path.parts):
+        return False
+    if path == REPO_ROOT or REPO_ROOT in path.parents:
+        return False
+    return True
+
+
 def discover_recent_unlogged_files(records: list[dict], workspace_root: Path) -> list[Path]:
     logged_files = {str(Path(record.get("file", "")).resolve()) for record in records if record.get("file")}
     latest_logged_at = max(
@@ -88,9 +99,7 @@ def discover_recent_unlogged_files(records: list[dict], workspace_root: Path) ->
 
     recent_unlogged: list[Path] = []
     for path in workspace_root.rglob("*"):
-        if not path.is_file() or path.suffix.lower() not in OFFICE_EXTENSIONS:
-            continue
-        if any(part.startswith(".") for part in path.parts):
+        if not should_scan_workspace_file(path):
             continue
         resolved = str(path.resolve())
         if resolved in logged_files:
@@ -100,6 +109,30 @@ def discover_recent_unlogged_files(records: list[dict], workspace_root: Path) ->
             recent_unlogged.append(path)
 
     return sorted(recent_unlogged, key=lambda item: item.stat().st_mtime, reverse=True)
+
+
+def discover_recent_unlogged_backlog(records: list[dict], workspace_root: Path, window_days: int) -> list[Path]:
+    logged_files = {str(Path(record.get("file", "")).resolve()) for record in records if record.get("file")}
+    latest_logged_at = max(
+        (ts for ts in (parse_timestamp(str(record.get("timestamp", ""))) for record in records) if ts is not None),
+        default=None,
+    )
+    if latest_logged_at is None or not workspace_root.exists():
+        return []
+
+    cutoff = latest_logged_at.timestamp() - (window_days * 24 * 60 * 60)
+    backlog: list[Path] = []
+    for path in workspace_root.rglob("*"):
+        if not should_scan_workspace_file(path):
+            continue
+        resolved = str(path.resolve())
+        if resolved in logged_files:
+            continue
+        modified_ts = path.stat().st_mtime
+        if cutoff <= modified_ts <= latest_logged_at.timestamp():
+            backlog.append(path)
+
+    return sorted(backlog, key=lambda item: item.stat().st_mtime, reverse=True)
 
 
 def first_line(text: str) -> str:
@@ -316,6 +349,11 @@ def build_summary(records: list[dict], workspace_root: Path) -> str:
                 by_command_summary[summary] += 1
 
     recent_unlogged_files = discover_recent_unlogged_files(records, workspace_root)
+    recent_unlogged_backlog = discover_recent_unlogged_backlog(
+        records,
+        workspace_root,
+        RECENT_BACKLOG_WINDOW_DAYS,
+    )
     latest_records = [file_records[-1] for _, file_records in sorted(by_file.items())]
     latest_qa_status = Counter()
     latest_actionable_records: list[dict] = []
@@ -445,6 +483,18 @@ def build_summary(records: list[dict], workspace_root: Path) -> str:
     else:
         lines.append("- no newer unlogged Office files found")
 
+    lines.extend(["", "## Recent Unlogged Backlog", ""])
+    if recent_unlogged_backlog:
+        lines.append(
+            f"- {len(recent_unlogged_backlog)} workspace Office files were modified within {RECENT_BACKLOG_WINDOW_DAYS} days before the latest logged QA pass but are still missing from the QA log"
+        )
+        for path in recent_unlogged_backlog[:20]:
+            lines.append(f"- {path}")
+        if len(recent_unlogged_backlog) > 20:
+            lines.append(f"- ... and {len(recent_unlogged_backlog) - 20} more")
+    else:
+        lines.append(f"- no recent unlogged backlog within {RECENT_BACKLOG_WINDOW_DAYS} days before the latest logged QA pass")
+
     lines.extend(["", "## Repeated Issue Patterns", ""])
     repeated_patterns = [(pattern, count) for pattern, count in by_issue_pattern.most_common() if count > 1]
     if repeated_patterns:
@@ -500,6 +550,8 @@ def build_summary(records: list[dict], workspace_root: Path) -> str:
         lines.append("- Rebuild historical regeneration candidates from the current generator or latest editable source before opening a new OfficeCLI source fix.")
     if recent_unlogged_files:
         lines.append("- Run `scripts/rzf-office-qa` on newer unlogged Office files before treating the current summary as complete.")
+    if recent_unlogged_backlog:
+        lines.append("- Backfill QA on recent unlogged workspace artifacts near the QA cutoff so the summary reflects the real workset, not only post-cutoff files.")
     if latest_actionable_records:
         lines.append("- Prioritize fixes for files that still appear under `Current Actionable Files`; historical actionable records may already be superseded.")
     if not any(by_issue_kind.values()):

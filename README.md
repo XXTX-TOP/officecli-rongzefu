@@ -14,6 +14,8 @@
 - 摘要里的 `Actionable records` 代表历史日志中出现过的可处理记录总数，不等于当前仍待处理的文件数；判断现状要优先看 `Current actionable files`。
 - 对持续 `fail-validation` 且多次复检无变化的历史文件，也要在摘要里单独标成 `Historical Regeneration Candidates`，优先提示按当前生成器或最新可编辑源重生成，而不是直接怀疑 OfficeCLI 源码。
 - 工作区里新生成但尚未写入 QA 日志的 Office 文件，也要通过 `scripts/rzf-summarize-issues` 显式标出，避免把“没检”误看成“没问题”。
+- 如果最新日志时间点之前几天内已经产出了不少 Office 文件，但它们从未进入 QA 日志，也要在摘要里的 `Recent Unlogged Backlog` 单独提示，避免把“卡在 QA 截止线前的积压”误看成“当前工作区很干净”。
+- `Recent Unlogged Office Files` 和 `Recent Unlogged Backlog` 只看融泽府工作区产物，不把仓库内技能样例 `.pptx` 等参考素材混进待办噪音里。
 - 本地 `officecli` 可执行文件要来自这个分支，但替换 `~/.local/bin/officecli` 前必须得到明确授权。
 - GitHub 仓库和本地工具链要一起迭代，不能只停留在临时文件。
 
@@ -68,7 +70,7 @@ scripts/rzf-install-local
 1. 先用 OfficeCLI 处理或检查真实 Office 文件。
 2. 用 `scripts/rzf-office-qa` 记录校验、问题列表和文本样本。
 3. 用 `scripts/rzf-summarize-issues` 汇总近期问题，重点看 `Current actionable files`、重复检查、稳定重复检查、`Historical Regeneration Candidates` 和重复警告模式。
-   同时关注“Recent Unlogged Office Files”段落，补齐还没进入 QA 日志的新文件。
+   同时关注“Recent Unlogged Office Files”和“Recent Unlogged Backlog”段落，补齐最新产物和 QA 截止线附近的未入库文件。
 4. 判断问题归属：
    - 文件结构无效、解析失败、工具误报：改 OfficeCLI 源码或 QA 规则。
    - 函件格式、措辞、编号、落款、台账字段：改融泽府生成脚本。

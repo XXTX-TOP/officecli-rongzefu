@@ -58,6 +58,18 @@
 
 处理：`scripts/rzf-summarize-issues` 现在会扫描工作区内晚于最新日志时间的 `.docx`、`.xlsx`、`.pptx` 文件，并在摘要里单列 `Recent Unlogged Office Files`，提醒先补 QA 再判断是否有新缺口。
 
+### QA 截止线前的近期未入库文件容易被漏看
+
+如果一批 Office 文件集中在最新一次日志写入前几天生成，但后来没有补跑 `scripts/rzf-office-qa`，旧摘要不会把它们列入 `Recent Unlogged Office Files`。这会让自动化误以为“没有新文件”，但实际上只是这些文件卡在 QA 截止时间点之前，尚未进入日志。
+
+处理：`scripts/rzf-summarize-issues` 现在额外输出 `Recent Unlogged Backlog`，单列最新日志前 7 天内修改、但从未进入 QA 日志的工作区 Office 文件，便于优先补齐近期待办。
+
+### 仓库内技能样例会污染未入库文件扫描
+
+仓库 `skills/` 下保留了不少参考 `.pptx` 样例，它们不是融泽府当前交付物。如果把仓库目录整体算进“未入库 Office 文件”，摘要会混入大量和真实工作无关的噪音。
+
+处理：`scripts/rzf-summarize-issues` 现在在未入库文件扫描时排除仓库自身路径，只保留融泽府工作区里的真实 Office 产物。
+
 ### QA 脚本默认路径曾依赖当前目录
 
 自动化有时会从融泽府工作区根目录直接调用仓库里的 `scripts/rzf-office-qa` 或 `scripts/rzf-summarize-issues`。旧实现把 `.officecli-rzf/issues.jsonl` 和 `issue-summary.md` 解析为当前目录相对路径，导致脚本能运行但会读到空日志，或者把摘要写到仓库外，误导后续判断。
@@ -95,6 +107,7 @@ Codex 或自动化运行时不一定读取用户 shell 配置，直接调用 `of
 - 保持稳定重复复检可见，避免“无状态变化的再次检查”被误读成新增进展。
 - 保持“历史可处理记录”和“当前仍待处理文件”分开显示，避免旧问题数量掩盖当前真实风险面。
 - 保持未入日志的新 Office 文件可见，避免“未检查”被误读成“无新增问题”。
+- 保持 QA 截止线附近的未入日志积压可见，避免“不是最新文件”被误读成“无需补 QA”。
 - 将重复出现的 Word 结构问题优先转成 OfficeCLI 校验或生成器修复。
 - 为 Excel 照片水印、整改台账、PPT 汇报分别积累最小真实样例。
 - 把 README、维护文档、脚本行为保持同步，避免工具已变但说明没变。

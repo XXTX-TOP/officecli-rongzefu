@@ -33,6 +33,12 @@ OfficeCLI toolchain.
   should display the Markdown directly.
 - Treat `Recent Unlogged Office Files` in the summary as a to-do list for fresh
   artifacts that were created or updated after the latest logged QA pass.
+- Treat `Recent Unlogged Backlog` as a second to-do list for workspace files
+  that were modified shortly before the latest logged QA pass but never made it
+  into `.officecli-rzf/issues.jsonl`.
+- Ignore Office sample assets stored inside the repository itself when reading
+  unlogged-file sections; those are reference materials, not live Rongzefu
+  delivery artifacts.
 - After source changes, build the fork and prepare local installation with
   `scripts/rzf-install-local`; replacing the active local binary requires
   explicit approval.
