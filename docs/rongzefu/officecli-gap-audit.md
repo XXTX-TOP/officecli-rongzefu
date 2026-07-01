@@ -48,9 +48,10 @@
 
 ### 历史失效件缺少“优先重生成”提示
 
-像 `关于定期函告融泽府项目电梯前期问题统计情况的函_20260621.docx` 这类旧批次文件，可能会稳定停留在 `fail-validation`，但当前生成器已经能够在隔离目录重建出可通过 `officecli validate` 的同名函件。旧摘要虽然会把它列进 `Current actionable files`，但还不够直接，自动化仍可能先去怀疑 OfficeCLI 源码。
+像 `关于定期函告融泽府项目电梯前期问题统计情况的函_20260621.docx` 这类旧批次文件，可能会稳定停留在 `fail-validation`，但当前生成器已经能够在隔离目录重建出可通过 `officecli validate` 的同名函件。若摘要仍把它列进 `Current actionable files`，自动化就容易先去怀疑 OfficeCLI 源码，而不是先执行重生成核验。
 
-处理：`scripts/rzf-summarize-issues` 现在额外输出 `Historical Regeneration Candidates`，把“多次复检无变化且仍 `fail-validation`”的历史文件单独抬出来，明确提示先按当前生成器或最新可编辑源重生成，再决定是否需要源码修复。
+处理：`scripts/rzf-summarize-issues` 现在会把这类文件单独保留在 `Historical Regeneration Candidates`，并从 `Current actionable files` 中剔除，明确提示先按当前生成器或最新可编辑源重生成，再决定是否需要源码修复。
+如果该历史文件在同路径下存在同名 `.md`，摘要还会直接带出可编辑源路径，减少维护时的二次追链。
 
 ### 历史可处理记录容易被误读成当前待办
 

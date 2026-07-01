@@ -324,6 +324,14 @@ def repeated_file_delta(file_records: list[dict]) -> str:
     return "changed"
 
 
+def editable_source_hint(file_name: str) -> str:
+    path = Path(file_name)
+    candidate = path.with_suffix(".md")
+    if candidate.exists():
+        return f"; editable source: {candidate}"
+    return ""
+
+
 def build_summary(records: list[dict], workspace_root: Path) -> str:
     by_status = Counter(record.get("status", "unknown") for record in records)
     by_qa_status = Counter()
@@ -362,6 +370,25 @@ def build_summary(records: list[dict], workspace_root: Path) -> str:
         RECENT_BACKLOG_WINDOW_DAYS,
     )
     latest_records = [file_records[-1] for _, file_records in sorted(by_file.items())]
+    stable_repeated_files = []
+    for file_name, file_records in sorted(by_file.items()):
+        if len(file_records) < 2:
+            continue
+        signatures = {file_state_signature(record) for record in file_records}
+        if len(signatures) != 1:
+            continue
+        latest = file_records[-1]
+        stable_repeated_files.append((file_name, len(file_records), latest))
+
+    regeneration_candidates = []
+    regeneration_candidate_files: set[str] = set()
+    for file_name, count, latest in stable_repeated_files:
+        latest_analysis = issue_analysis(latest)
+        if qa_status(latest, latest_analysis) != "fail-validation":
+            continue
+        regeneration_candidates.append((file_name, count, latest))
+        regeneration_candidate_files.add(file_name)
+
     latest_qa_status = Counter()
     latest_actionable_records: list[dict] = []
     for record in latest_records:
@@ -369,7 +396,8 @@ def build_summary(records: list[dict], workspace_root: Path) -> str:
         current_qa_status = qa_status(record, analysis)
         latest_qa_status[current_qa_status] += 1
         if current_qa_status in {"fail-validation", "pass-with-actionable-review"}:
-            latest_actionable_records.append(record)
+            if record.get("file", "") not in regeneration_candidate_files:
+                latest_actionable_records.append(record)
 
     lines = [
         "# Rongzefu OfficeCLI issue summary",
@@ -449,15 +477,6 @@ def build_summary(records: list[dict], workspace_root: Path) -> str:
         lines.append("- no repeated file checks")
 
     lines.extend(["", "## Stable Repeated File Checks", ""])
-    stable_repeated_files = []
-    for file_name, file_records in sorted(by_file.items()):
-        if len(file_records) < 2:
-            continue
-        signatures = {file_state_signature(record) for record in file_records}
-        if len(signatures) != 1:
-            continue
-        latest = file_records[-1]
-        stable_repeated_files.append((file_name, len(file_records), latest))
     if stable_repeated_files:
         for file_name, count, latest in stable_repeated_files:
             lines.append(
@@ -467,16 +486,10 @@ def build_summary(records: list[dict], workspace_root: Path) -> str:
         lines.append("- no stable repeated file checks")
 
     lines.extend(["", "## Historical Regeneration Candidates", ""])
-    regeneration_candidates = []
-    for file_name, count, latest in stable_repeated_files:
-        latest_analysis = issue_analysis(latest)
-        if qa_status(latest, latest_analysis) != "fail-validation":
-            continue
-        regeneration_candidates.append((file_name, count, latest))
     if regeneration_candidates:
         for file_name, count, latest in regeneration_candidates:
             lines.append(
-                f"- {count}x {file_name} -> unchanged `fail-validation` latest at {latest.get('timestamp', '')}; rerun the current generator or rebuild from the latest editable source before blaming OfficeCLI source"
+                f"- {count}x {file_name} -> unchanged `fail-validation` latest at {latest.get('timestamp', '')}; rerun the current generator or rebuild from the latest editable source before blaming OfficeCLI source{editable_source_hint(file_name)}"
             )
     else:
         lines.append("- no stable fail-validation files waiting for regeneration")

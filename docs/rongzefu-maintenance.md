@@ -25,7 +25,9 @@ one-off manual cleanup.
   prefixes, rerun the current generator before blaming OfficeCLI source.
 - If the same file stays `fail-validation` across repeated unchanged QA runs,
   treat it as a historical regeneration candidate and surface that status in
-  the summary before opening a new source-fix task.
+  the summary before opening a new source-fix task. It should remain visible
+  under `Historical Regeneration Candidates`, not continue to inflate
+  `Current Actionable Files`.
 - For the recurring `2026-06-21` elevator letters, reproduce historical
   regeneration checks in `/private/tmp` before opening a new OfficeCLI bug.
   Example:

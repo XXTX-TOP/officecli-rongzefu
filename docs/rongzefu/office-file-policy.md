@@ -18,6 +18,9 @@ OfficeCLI toolchain.
   patterns.
 - Treat `Actionable records` as historical log volume, and use `Current
   Actionable Files` to decide what still needs work in the latest file state.
+- Treat `Current Actionable Files` as the post-filter queue of files that still
+  need a real fix now; stable `fail-validation` history that already belongs
+  under `Historical Regeneration Candidates` should not stay in that queue.
 - Treat `Stable Repeated File Checks` as a signal that the same file was
   re-QA'd without a state change; do not read that as fresh progress unless a
   source, generator, or QA-rule change happened in between.
