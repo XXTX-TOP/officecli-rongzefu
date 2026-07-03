@@ -42,6 +42,8 @@ OfficeCLI toolchain.
 - Ignore Office sample assets stored inside the repository itself when reading
   unlogged-file sections; those are reference materials, not live Rongzefu
   delivery artifacts.
+- Ignore `自动审核备份/` copies in unlogged-file sections; those are QA
+  byproducts, not fresh delivery files that still need logging.
 - After source changes, build the fork and prepare local installation with
   `scripts/rzf-install-local`; replacing the active local binary requires
   explicit approval.
