@@ -29,6 +29,15 @@ Verify with `officecli --version`. If still not found after install, open a new 
 
 **Before doc work, check Specialized Skills** (bottom of this file). Fundraising decks, academic papers, financial models, dashboards, and Morph animations need their own skill loaded first — `load_skill` once, then proceed.
 
+## Rongzefu Workflow
+
+When working in the Rongzefu fork, treat real project artifacts and QA logs as part of the same loop:
+
+- Run `scripts/rzf-office-qa <file>` after checking or generating a real `.docx`, `.xlsx`, or `.pptx` from `/Users/xiongshijie/Documents/融泽府问题汇总`.
+- Start maintenance from `scripts/rzf-summarize-issues --print` or `.officecli-rzf/issue-summary.md`, not from ad hoc file guesses.
+- Use `Current actionable files` for the current fix queue, `Historical Regeneration Candidates` for old stable `fail-validation` outputs that should be regenerated first, and `Recent Unlogged Office Files` / `Recent Unlogged Backlog` to catch artifacts that never entered QA.
+- Do not replace `/Users/xiongshijie/.local/bin/officecli` without explicit approval in the current thread.
+
 ---
 
 ## Help System (IMPORTANT)
