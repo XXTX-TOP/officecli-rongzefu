@@ -53,11 +53,35 @@
 处理：`scripts/rzf-summarize-issues` 现在会把这类文件单独保留在 `Historical Regeneration Candidates`，并从 `Current actionable files` 中剔除，明确提示先按当前生成器或最新可编辑源重生成，再决定是否需要源码修复。
 如果该历史文件在同路径下存在同名 `.md`，摘要还会直接带出可编辑源路径，减少维护时的二次追链。
 
+### 新失败件会被过早挪进“历史重生成候选”
+
+2026年7月4日补跑 7 月 3 日新增的垃圾桶点位函件后，摘要一度把这些“昨天刚生成、今天复检仍失败”的文件也挪进 `Historical Regeneration Candidates`，导致 `Current actionable files` 被错误清空。根因是旧规则只看“重复失败且状态未变化”，没有再判断文件本身是否已经进入历史状态。
+
+处理：`scripts/rzf-summarize-issues` 现在只有在文件本身已陈旧的前提下，才会把稳定 `fail-validation` 文件转入 `Historical Regeneration Candidates`；新近生成且仍失败的文件继续留在 `Current actionable files`。
+
+### `Required Types tag not found` 会把疑似解析边界误判成源文件损坏
+
+2026年7月4日复检 3 份垃圾桶点位函件时，`officecli validate` 继续报 `Required Types tag not found`，但 ZIP 包内实际存在 `[Content_Types].xml`。这说明至少这组样本不能简单归类为“源文件丢件损坏”，而应优先视作 OfficeCLI 对某类 OOXML 根节点写法的解析边界。
+
+处理：`scripts/rzf-office-qa` 现在会把这类信号单独标记为 `officecli-parse-bug` / `officecli-source`；`scripts/rzf-summarize-issues` 也会在摘要里显示该分类，避免维护时先去改融泽府可编辑源。
+
 ### 历史可处理记录容易被误读成当前待办
 
 摘要顶部原有 `Actionable records` 统计的是整个日志历史中出现过多少条可处理记录，不区分这些记录对应的文件当前是否已经恢复正常。随着同一文件被重新 QA 或旧问题被后续版本覆盖，这个数字会高于“当前仍待处理的文件数”，容易让自动化把历史问题误判成现状。
 
 处理：`scripts/rzf-summarize-issues` 现在额外输出 `Current Actionable Files`，只列各文件最新一条记录里仍处于 `fail-validation` 或 `pass-with-actionable-review` 的文件；README 和 policy 也同步改成优先依据该段落判断当前问题面。
+
+### 同类当前失败会挤占待办视野
+
+2026年7月3日新增的一批垃圾桶点位函件变体里，有 3 份文件共享完全相同的 `Required Types tag not found` 损坏 OOXML 信号；如果摘要只平铺 `Current actionable files`，维护时会先看到“7 个待办文件”，却不容易第一眼判断其中不少只是同一失败模式的扩散。
+
+处理：`scripts/rzf-summarize-issues` 现在额外输出 `Current Actionable Clusters`，按最新失败信号把当前待处理文件聚合展示；README、policy 和技能文档同步要求先看该段，再决定是修单一生成链路还是分别逐文件排查。
+
+### `Required Types tag not found` 会混淆“文件损坏”和“工具解析缺陷”
+
+2026年7月3日那 3 份垃圾桶点位函件变体在 `officecli validate` 下都报了 `Required Types tag not found`。但实际解包后，这 3 份文件都存在 `[Content_Types].xml`，而且根元素就是 `Types`。如果仍统一记成 `source-or-generator`，自动化会把更像 OfficeCLI 包根解析问题的信号错记成生成器坏件。
+
+处理：`scripts/rzf-office-qa` 现在会在 `Required Types tag not found` 且包内确有 `[Content_Types].xml` 时，把 `validate_analysis.kind` 标成 `officecli-parse-bug`、`fix_layer` 标成 `officecli-source`；`scripts/rzf-summarize-issues` 会优先读取这层分析，后续维护可以先按 OfficeCLI 源码/解析链路复核。
 
 ### 新文件未进入 QA 日志时不够明显
 

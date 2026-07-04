@@ -12,9 +12,12 @@
 - 同一文件的重复 QA 记录和跨文件重复样式告警，都要通过 `scripts/rzf-summarize-issues` 显式识别。
 - 对同一文件重复复检但状态未变化的情况，也要在摘要里单独标出，避免把“重复确认”误看成“新增进展”。
 - 摘要里的 `Actionable records` 代表历史日志中出现过的可处理记录总数，不等于当前仍待处理的文件数；判断现状要优先看 `Current actionable files`。
+- `Current Actionable Clusters` 会把当前待处理文件按最新失败信号聚合，先看这里能更快分清是“同一类问题扩散到多个文件”，还是“确实有多类新问题并行出现”。
 - `Current actionable files` 只保留最新状态下仍需真实修复的文件；已被识别为 `Historical Regeneration Candidates` 的稳定历史失效件不再混入这里。
 - 对持续 `fail-validation` 且多次复检无变化的历史文件，也要在摘要里单独标成 `Historical Regeneration Candidates`，优先提示按当前生成器或最新可编辑源重生成，而不是直接怀疑 OfficeCLI 源码。
+  这里的“历史”要按文件本身是否已经陈旧判断，不能把昨天刚生成、今天第二次复检仍失败的文件直接移出当前待办。
   如果同路径存在同名 `.md`，摘要应直接带出该可编辑源路径，减少人工追溯。
+- 如果 `validate` 报 `Required Types tag not found`，但包内实际存在 `[Content_Types].xml`，先按 OfficeCLI 解析边界处理，不要直接把它归为源文件已损坏。
 - 工作区里新生成但尚未写入 QA 日志的 Office 文件，也要通过 `scripts/rzf-summarize-issues` 显式标出，避免把“没检”误看成“没问题”。
 - 如果最新日志时间点之前几天内已经产出了不少 Office 文件，但它们从未进入 QA 日志，也要在摘要里的 `Recent Unlogged Backlog` 单独提示，避免把“卡在 QA 截止线前的积压”误看成“当前工作区很干净”。
 - `Recent Unlogged Office Files` 和 `Recent Unlogged Backlog` 只看融泽府工作区真实交付物，不把仓库内技能样例 `.pptx` 或 `自动审核备份/` 里的 QA 备份副本混进待办噪音里。
@@ -71,7 +74,7 @@ scripts/rzf-install-local
 
 1. 先用 OfficeCLI 处理或检查真实 Office 文件。
 2. 用 `scripts/rzf-office-qa` 记录校验、问题列表和文本样本。
-3. 用 `scripts/rzf-summarize-issues` 汇总近期问题，重点看 `Current actionable files`、重复检查、稳定重复检查、`Historical Regeneration Candidates` 和重复警告模式。
+3. 用 `scripts/rzf-summarize-issues` 汇总近期问题，重点看 `Current Actionable Clusters`、`Current actionable files`、重复检查、稳定重复检查、`Historical Regeneration Candidates` 和重复警告模式。
    同时关注“Recent Unlogged Office Files”和“Recent Unlogged Backlog”段落，补齐最新产物和 QA 截止线附近的未入库文件。
    若 `Current actionable files` 为空但仍存在 `Historical Regeneration Candidates`，先按当前生成器或最新可编辑源重生成，不要直接开 OfficeCLI 源码修复。
 4. 判断问题归属：
@@ -85,6 +88,7 @@ scripts/rzf-install-local
 
 - `SKILL.md` 和 `skills/officecli/SKILL.md` 必须字节一致，否则仓库检查会失败。
 - Word 生成脚本要保留或规范化 `mc:Ignorable`，否则 `officecli validate` 会报结构问题。
+- 如果 `officecli validate` 报 `Required Types tag not found`，但包内实际存在 `[Content_Types].xml`，要优先按 OfficeCLI 解析问题排查，不要直接把锅甩给融泽府生成脚本。
 - 中文正式函件里，文件编号行、发文时间、公司落款、中文正文夹带楼栋户号和 Excel 文件名，会触发上游通用的格式提示。这些不一定是错误，要在融泽府 QA 规则里单独归类。
 - 非交互终端不一定加载 `~/.zshrc`，脚本里要显式查找 `/Users/xiongshijie/.local/bin/officecli`。
 - `scripts/rzf-office-qa` 和 `scripts/rzf-summarize-issues` 的默认日志与摘要路径现在按仓库自身定位，不再依赖调用时的当前目录。

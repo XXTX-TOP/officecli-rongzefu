@@ -18,6 +18,7 @@ DEFAULT_OUT = REPO_ROOT / ".officecli-rzf" / "issue-summary.md"
 DEFAULT_WORKSPACE_ROOT = REPO_ROOT.parent
 OFFICE_EXTENSIONS = {".docx", ".xlsx", ".pptx"}
 RECENT_BACKLOG_WINDOW_DAYS = 7
+HISTORICAL_REGEN_MIN_AGE_DAYS = 7
 IGNORED_WORKSPACE_PARTS = {
     "自动审核备份",
 }
@@ -165,6 +166,38 @@ def issue_analysis(record: dict) -> dict:
     return {}
 
 
+def validate_analysis(record: dict) -> dict:
+    analysis = record.get("validate_analysis")
+    if analysis:
+        return analysis
+    for command in record.get("commands", []):
+        if command.get("name") != "validate":
+            continue
+        output = command.get("output", "")
+        first = command.get("first_line") or first_line(output)
+        if command.get("exit_code") == 0:
+            return {
+                "kind": "pass",
+                "fix_layer": "none",
+                "actionable": False,
+                "reason": "validation passed",
+                "first_line": first,
+            }
+        return {
+            "kind": "validation-schema",
+            "fix_layer": "source-or-generator",
+            "actionable": True,
+            "reason": "document structure or schema risk",
+            "first_line": first,
+        }
+    return {
+        "kind": "unknown",
+        "fix_layer": "unknown",
+        "actionable": False,
+        "reason": "no validate output recorded",
+    }
+
+
 def extract_issue_counts(output: str) -> dict[str, int]:
     counts: dict[str, int] = {}
     found = re.search(r"Found\s+(\d+)\s+issue", output, flags=re.IGNORECASE)
@@ -309,6 +342,20 @@ def issue_pattern_key(issue: dict) -> tuple[str, str, str, str]:
     )
 
 
+def actionable_signal(record: dict) -> str:
+    for command in record.get("commands", []):
+        summary = str(command.get("summary", ""))
+        if summary in {"schema", "actionable-review", "review", "format-review"}:
+            snippet = str(command.get("first_line") or first_line(command.get("output", ""))).strip()
+            if snippet:
+                return f"{command.get('name', 'command')}: {snippet}"
+            return str(command.get("name", "command"))
+    analysis = issue_analysis(record)
+    if int(analysis.get("actionable_count", 0) or 0) > 0:
+        return f"actionable findings: {analysis.get('actionable_count', 0)}"
+    return f"qa status: {qa_status(record, analysis)}"
+
+
 def file_state_signature(record: dict) -> tuple[str, str, int, int]:
     analysis = issue_analysis(record)
     return (
@@ -337,6 +384,17 @@ def editable_source_hint(file_name: str) -> str:
     return ""
 
 
+def is_historical_regeneration_candidate(file_name: str, latest_logged_at: datetime | None) -> bool:
+    if latest_logged_at is None:
+        return False
+    path = Path(file_name)
+    if not path.exists():
+        return False
+    modified_at = datetime.fromtimestamp(path.stat().st_mtime, tz=latest_logged_at.tzinfo)
+    age_days = (latest_logged_at - modified_at).total_seconds() / (24 * 60 * 60)
+    return age_days >= HISTORICAL_REGEN_MIN_AGE_DAYS
+
+
 def build_summary(records: list[dict], workspace_root: Path) -> str:
     by_status = Counter(record.get("status", "unknown") for record in records)
     by_qa_status = Counter()
@@ -351,11 +409,12 @@ def build_summary(records: list[dict], workspace_root: Path) -> str:
     for record in records:
         by_file[record.get("file", "")].append(record)
         analysis = issue_analysis(record)
+        validation = validate_analysis(record)
         current_qa_status = qa_status(record, analysis)
         by_qa_status[current_qa_status] += 1
         if current_qa_status == "fail-validation":
-            by_issue_kind["validation-schema"] += 1
-            by_fix_layer["source-or-generator"] += 1
+            by_issue_kind[str(validation.get("kind", "validation-schema"))] += 1
+            by_fix_layer[str(validation.get("fix_layer", "source-or-generator"))] += 1
         if record.get("actionable") or current_qa_status == "pass-with-actionable-review":
             actionable_records += 1
         project_warning_total += int(analysis.get("project_warning_count", 0) or 0)
@@ -374,6 +433,10 @@ def build_summary(records: list[dict], workspace_root: Path) -> str:
         workspace_root,
         RECENT_BACKLOG_WINDOW_DAYS,
     )
+    latest_logged_at = max(
+        (ts for ts in (parse_timestamp(str(record.get("timestamp", ""))) for record in records) if ts is not None),
+        default=None,
+    )
     latest_records = [file_records[-1] for _, file_records in sorted(by_file.items())]
     stable_repeated_files = []
     for file_name, file_records in sorted(by_file.items()):
@@ -391,6 +454,8 @@ def build_summary(records: list[dict], workspace_root: Path) -> str:
         latest_analysis = issue_analysis(latest)
         if qa_status(latest, latest_analysis) != "fail-validation":
             continue
+        if not is_historical_regeneration_candidate(file_name, latest_logged_at):
+            continue
         regeneration_candidates.append((file_name, count, latest))
         regeneration_candidate_files.add(file_name)
 
@@ -403,6 +468,9 @@ def build_summary(records: list[dict], workspace_root: Path) -> str:
         if current_qa_status in {"fail-validation", "pass-with-actionable-review"}:
             if record.get("file", "") not in regeneration_candidate_files:
                 latest_actionable_records.append(record)
+    actionable_clusters: dict[str, list[dict]] = defaultdict(list)
+    for record in latest_actionable_records:
+        actionable_clusters[actionable_signal(record)].append(record)
 
     lines = [
         "# Rongzefu OfficeCLI issue summary",
@@ -433,10 +501,25 @@ def build_summary(records: list[dict], workspace_root: Path) -> str:
         for record in latest_actionable_records:
             analysis = issue_analysis(record)
             lines.append(
-                f"- {record.get('file', '')} -> `{qa_status(record, analysis)}` at {record.get('timestamp', '')}"
+                f"- {record.get('file', '')} -> `{qa_status(record, analysis)}` at {record.get('timestamp', '')}{editable_source_hint(record.get('file', ''))}"
             )
     else:
         lines.append("- no current actionable files")
+
+    lines.extend(["", "## Current Actionable Clusters", ""])
+    if actionable_clusters:
+        sorted_clusters = sorted(
+            actionable_clusters.items(),
+            key=lambda item: (-len(item[1]), item[0]),
+        )
+        for signal, cluster_records in sorted_clusters:
+            lines.append(f"- {len(cluster_records)} file(s) share `{signal}`")
+            for cluster_record in sorted(cluster_records, key=lambda item: item.get("file", ""))[:5]:
+                lines.append(f"  - {cluster_record.get('file', '')}")
+            if len(cluster_records) > 5:
+                lines.append(f"  - ... and {len(cluster_records) - 5} more")
+    else:
+        lines.append("- no current actionable clusters")
 
     lines.extend(["", "## Validation Status", ""])
     if by_status:
@@ -542,6 +625,11 @@ def build_summary(records: list[dict], workspace_root: Path) -> str:
         )
         lines.append(f"- known project warnings: {analysis.get('project_warning_count', 0)}")
         lines.append(f"- actionable findings: {analysis.get('actionable_count', 0)}")
+        if latest.get("status") != "pass":
+            validation = validate_analysis(latest)
+            lines.append(f"- validate kind: {validation.get('kind', 'unknown')}")
+            lines.append(f"- validate fix layer: {validation.get('fix_layer', 'unknown')}")
+            lines.append(f"- validate reason: {validation.get('reason', '')}")
         if len(file_records) > 1:
             lines.append(f"- repeated log entries: {len(file_records)}")
         for command in latest.get("commands", []):

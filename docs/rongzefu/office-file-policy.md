@@ -18,6 +18,8 @@ OfficeCLI toolchain.
   patterns.
 - Treat `Actionable records` as historical log volume, and use `Current
   Actionable Files` to decide what still needs work in the latest file state.
+- Read `Current Actionable Clusters` before diving into individual files so
+  same-signal schema failures do not get misread as several unrelated defects.
 - Treat `Current Actionable Files` as the post-filter queue of files that still
   need a real fix now; stable `fail-validation` history that already belongs
   under `Historical Regeneration Candidates` should not stay in that queue.
@@ -28,6 +30,12 @@ OfficeCLI toolchain.
   failing validation after repeated unchanged QA passes; rebuild them from the
   current generator or latest editable source before opening a new OfficeCLI
   source-fix task.
+- Do not move a file into `Historical Regeneration Candidates` only because it
+  failed the same way twice; the file itself should already be old/stale before
+  it leaves `Current Actionable Files`.
+- If `validate` says `Required Types tag not found` but the package still
+  contains `[Content_Types].xml`, route it as an OfficeCLI parser/source issue
+  before blaming the Rongzefu editable source.
 - The Rongzefu helper scripts resolve their default log and summary paths from
   the repository itself, so they can be called from the workspace root without
   silently creating a second `.officecli-rzf/`.

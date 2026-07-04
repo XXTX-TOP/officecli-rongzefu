@@ -15,6 +15,7 @@ import re
 import shutil
 import subprocess
 import sys
+import zipfile
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -244,6 +245,42 @@ def classify_command(name: str, exit_code: int, output: str) -> str:
     return "sample"
 
 
+def package_has_content_types(path: Path) -> bool:
+    try:
+        with zipfile.ZipFile(path) as archive:
+            return "[Content_Types].xml" in archive.namelist()
+    except (OSError, zipfile.BadZipFile):
+        return False
+
+
+def analyze_validate_output(path: Path, exit_code: int, output: str) -> dict[str, object]:
+    if exit_code == 0:
+        return {
+            "kind": "pass",
+            "fix_layer": "none",
+            "actionable": False,
+            "reason": "validation passed",
+        }
+
+    first_line = first_nonempty_line(output)
+    if "Required Types tag not found" in output and package_has_content_types(path):
+        return {
+            "kind": "officecli-parse-bug",
+            "fix_layer": "officecli-source",
+            "actionable": True,
+            "reason": "package contains [Content_Types].xml but OfficeCLI validate still rejects the OOXML package root",
+            "first_line": first_line,
+        }
+
+    return {
+        "kind": "validation-schema",
+        "fix_layer": "source-or-generator",
+        "actionable": True,
+        "reason": "document structure or schema risk",
+        "first_line": first_line,
+    }
+
+
 def qa_file(path: Path, cli: str) -> dict[str, object]:
     suffix = path.suffix.lower()
     if suffix not in OFFICE_EXTENSIONS:
@@ -258,6 +295,7 @@ def qa_file(path: Path, cli: str) -> dict[str, object]:
     }
 
     validate_code, validate_output = run([cli, "validate", str(path)])
+    validate_analysis = analyze_validate_output(path, validate_code, validate_output)
     result["commands"].append(
         {
             "name": "validate",
@@ -292,10 +330,13 @@ def qa_file(path: Path, cli: str) -> dict[str, object]:
     )
 
     result["issue_analysis"] = issues_analysis
+    result["validate_analysis"] = validate_analysis
     result["status"] = "pass" if validate_code == 0 else "fail"
     result["qa_status"] = qa_status(validate_code, issues_analysis)
     result["actionable"] = validate_code != 0 or bool(issues_analysis["actionable_count"])
-    result["needs_officecli_fix"] = bool(issues_analysis["needs_officecli_fix"])
+    result["needs_officecli_fix"] = bool(issues_analysis["needs_officecli_fix"]) or (
+        validate_analysis["fix_layer"] == "officecli-source"
+    )
     result["known_project_warning_count"] = issues_analysis["project_warning_count"]
     return result
 
