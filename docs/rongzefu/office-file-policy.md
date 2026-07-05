@@ -16,6 +16,14 @@ OfficeCLI toolchain.
 - Summarize accumulated issues with `scripts/rzf-summarize-issues`, including
   actionability, fix-layer ownership, repeated file checks, and repeated issue
   patterns.
+- Read `Automated Improvement Plan` after each summary run so logged writing
+  issues become prioritized QA, OfficeCLI-source, Rongzefu-generator,
+  QA-profile, or human-review work.
+- Treat `docs/rongzefu/document-writing-correction-scope.md` as part of the
+  required correction scope for every Rongzefu document output, including
+  structure hierarchy, fact/evidence chains, responsibility boundaries,
+  standards, rectification closure, tone, tables, Word/PPT/Excel linkage,
+  training, risk control, layout, and version checks.
 - Treat `Actionable records` as historical log volume, and use `Current
   Actionable Files` to decide what still needs work in the latest file state.
 - Read `Current Actionable Clusters` before diving into individual files so

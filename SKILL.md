@@ -35,6 +35,8 @@ When working in the Rongzefu fork, treat real project artifacts and QA logs as p
 
 - Run `scripts/rzf-office-qa <file>` after checking or generating a real `.docx`, `.xlsx`, or `.pptx` from `/Users/xiongshijie/Documents/融泽府问题汇总`.
 - Start maintenance from `scripts/rzf-summarize-issues --print` or `.officecli-rzf/issue-summary.md`, not from ad hoc file guesses.
+- Use `Automated Improvement Plan` to route logged writing problems into QA coverage, OfficeCLI source, Rongzefu generators, QA profile, or human review.
+- Apply `docs/rongzefu/document-writing-correction-scope.md` to document-quality fixes, including structure, evidence, responsibility, standards, closure, tone, ledgers, cross-file linkage, training, risk, layout, and version control.
 - Read `Current Actionable Clusters` before drilling into `Current actionable files`, so same-signal failures are treated as one repair lane instead of several unrelated bugs.
 - Use `Current actionable files` for the current fix queue, `Historical Regeneration Candidates` for old stable `fail-validation` outputs that should be regenerated first, and `Recent Unlogged Office Files` / `Recent Unlogged Backlog` to catch artifacts that never entered QA.
 - If the summary shows `Files Modified Since Latest QA`, rerun `scripts/rzf-office-qa` for those paths before trusting the logged state or moving them into historical-regeneration handling.

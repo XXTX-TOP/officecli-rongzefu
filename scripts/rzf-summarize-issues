@@ -23,6 +23,56 @@ STALE_QA_MODIFIED_GRACE_SECONDS = 60
 IGNORED_WORKSPACE_PARTS = {
     "自动审核备份",
 }
+DOCUMENT_WRITING_CORRECTION_SCOPE = [
+    (
+        "Structure hierarchy",
+        "Use a stable official heading system, workflow-based chapter order, clear scope/exclusions, and body text that leads attachments instead of being replaced by them.",
+    ),
+    (
+        "Fact and evidence chain",
+        "Separate confirmed facts, preliminary judgments, pending checks, and suggestions; bind each issue to time, point, photo/video, source record, and attachment indexes.",
+    ),
+    (
+        "Responsibility boundaries",
+        "Name the actual responsible and supporting parties, and separate discovery, notice, rectification, recheck, cost, legal, acceptance, operation, public-area, and owner-private scopes.",
+    ),
+    (
+        "Standards and authority",
+        "Cite current applicable clauses, distinguish mandatory standards, recommendations, contracts, drawings, enterprise rules, and management suggestions, and order them by authority.",
+    ),
+    (
+        "Rectification closure",
+        "Replace slogans with owner-action-deadline-evidence-recheck language, plus acceptance criteria, recheck mechanism, overdue escalation, and risk-based priority.",
+    ),
+    (
+        "Controlled document tone",
+        "Choose one document genre and keep its voice; avoid unsupported high-risk accusations, internal chat language, or responsibility conclusions before evidence.",
+    ),
+    (
+        "Tables and ledgers",
+        "Use closeable fields, one main classification, unique issue IDs, unified statuses, and summary pages showing totals, closure, overdue items, risk, and responsible-party ranking.",
+    ),
+    (
+        "Word/PPT/Excel linkage",
+        "Make Word conclusions use Excel statistics, make PPT extract decisions and evidence instead of copying Word, and reconcile totals, versions, key issues, and confirmation items.",
+    ),
+    (
+        "Training files",
+        "Split requirements by role and write route, checkpoints, judgment standards, records, escalation path, forbidden actions, assessment, and scene-based teaching flow.",
+    ),
+    (
+        "Risk control",
+        "Classify management, legal, quality, safety, operation, public-opinion, and cost risks; preserve confirmation items and add follow-up, escalation, and archive requirements.",
+    ),
+    (
+        "Layout and readability",
+        "Avoid text piles; highlight conclusions, use official formatting, separate print and back-office tables, and give PPT a clear reporting rhythm.",
+    ),
+    (
+        "Default document checks",
+        "Before delivery, answer document type, audience, facts, basis, responsibility, actions, evidence, closure, risk, and version-control checks.",
+    ),
+]
 
 ACTIONABLE_CONTENT_PATTERNS = [
     "{{",
@@ -425,6 +475,170 @@ def file_age_days(record: dict, latest_logged_at: datetime | None) -> float | No
     return (latest_logged_at - reference_ts).total_seconds() / (24 * 60 * 60)
 
 
+def improvement_plan_lines(
+    *,
+    records: list[dict],
+    latest_actionable_records: list[dict],
+    actionable_clusters: dict[str, list[dict]],
+    files_modified_since_latest_qa: list[dict],
+    recent_unlogged_files: list[Path],
+    recent_unlogged_backlog: list[Path],
+    regeneration_candidates: list[tuple[str, int, dict]],
+    fresh_stable_failures: list[tuple[str, int, dict, float]],
+    by_issue_kind: Counter,
+    by_fix_layer: Counter,
+    by_issue_pattern: Counter,
+) -> list[str]:
+    """Build a concise maintenance plan from the same signals as the summary."""
+
+    lines = ["", "## Automated Improvement Plan", ""]
+    if not records:
+        return lines + ["- No QA records found yet; run `scripts/rzf-office-qa <file...>` first."]
+
+    lines.extend(
+        [
+            "This section converts the writing/QA log into the next OfficeCLI maintenance moves.",
+            "",
+            "### Priority Order",
+            "",
+        ]
+    )
+
+    has_freshness_gap = bool(files_modified_since_latest_qa or recent_unlogged_files or recent_unlogged_backlog)
+    if has_freshness_gap:
+        lines.append(
+            "- P0 QA coverage: rerun or backfill `scripts/rzf-office-qa` before trusting any old status."
+        )
+        if files_modified_since_latest_qa:
+            lines.append(
+                f"  - {len(files_modified_since_latest_qa)} logged file(s) changed after their latest QA record."
+            )
+        if recent_unlogged_files:
+            lines.append(f"  - {len(recent_unlogged_files)} newer Office file(s) are missing from the QA log.")
+        if recent_unlogged_backlog:
+            lines.append(
+                f"  - {len(recent_unlogged_backlog)} recent pre-cutoff Office file(s) are still missing from the QA log."
+            )
+    else:
+        lines.append("- P0 QA coverage: current log coverage has no newer or near-cutoff file gap.")
+
+    officecli_source_count = int(by_fix_layer.get("officecli-source", 0) or 0)
+    if officecli_source_count:
+        lines.append(
+            f"- P1 OfficeCLI source: {officecli_source_count} issue signal(s) point to OfficeCLI parser/source work."
+        )
+        lines.append(
+            "  - Minimize one real sample, reproduce the failure, then patch the source or parser boundary."
+        )
+
+    schema_count = int(by_issue_kind.get("validation-schema", 0) or 0) + int(by_issue_kind.get("schema", 0) or 0)
+    if schema_count:
+        lines.append(
+            f"- P1 document structure: {schema_count} schema/validation signal(s) need generator or source triage."
+        )
+        lines.append(
+            "  - Regenerate from the editable source first when the file is stale; only open source work when current generation still fails."
+        )
+
+    generator_count = int(by_fix_layer.get("rongzefu-generator", 0) or 0)
+    if generator_count:
+        lines.append(
+            f"- P2 Rongzefu generator: {generator_count} finding(s) should become safer defaults in local document generation."
+        )
+
+    qa_profile_count = int(by_fix_layer.get("qa-profile", 0) or 0)
+    if qa_profile_count:
+        lines.append(
+            f"- P2 QA profile: {qa_profile_count} project-style warning(s) are already separated from real defects."
+        )
+        lines.append(
+            "  - Keep the classifier strict: only promote a recurring warning when it creates a delivery or validation risk."
+        )
+
+    human_review_count = int(by_fix_layer.get("human-review", 0) or 0)
+    if human_review_count:
+        lines.append(
+            f"- P3 human review: {human_review_count} unclassified finding(s) need a decision before automation can safely route them."
+        )
+
+    if latest_actionable_records:
+        lines.append(
+            f"- Current repair queue: {len(latest_actionable_records)} latest-state file(s) remain actionable."
+        )
+    elif not has_freshness_gap:
+        lines.append("- Current repair queue: no latest-state actionable files.")
+
+    lines.extend(["", "### Current Failure Clusters", ""])
+    if actionable_clusters:
+        sorted_clusters = sorted(
+            actionable_clusters.items(),
+            key=lambda item: (-len(item[1]), item[0]),
+        )
+        for signal, cluster_records in sorted_clusters[:5]:
+            sample = cluster_records[0]
+            validation = validate_analysis(sample)
+            lines.append(
+                f"- {len(cluster_records)} file(s): `{signal}` -> `{validation.get('fix_layer', 'unknown')}`"
+            )
+            lines.append(f"  - Sample: {sample.get('file', '')}")
+            reason = validation.get("reason", "")
+            if reason:
+                lines.append(f"  - Why: {reason}")
+    else:
+        lines.append("- No current failure clusters.")
+
+    lines.extend(["", "### Repeated Writing Issues", ""])
+    repeated_patterns = [(pattern, count) for pattern, count in by_issue_pattern.most_common() if count > 1]
+    if repeated_patterns:
+        for pattern, count in repeated_patterns[:8]:
+            kind, title, fix_layer, reason = pattern
+            lines.append(f"- {count}x `{kind}`: {title} -> `{fix_layer}`; {reason}")
+    else:
+        lines.append("- No repeated issue pattern has crossed the recurrence threshold.")
+
+    lines.extend(["", "### Document Writing Correction Scope", ""])
+    for title, rule in DOCUMENT_WRITING_CORRECTION_SCOPE:
+        lines.append(f"- {title}: {rule}")
+
+    lines.extend(["", "### Suggested Integration Work", ""])
+    if regeneration_candidates:
+        lines.append(
+            "- Regenerate historical candidates from their editable source and re-run QA before changing OfficeCLI source."
+        )
+    if fresh_stable_failures:
+        lines.append(
+            "- Keep fresh repeated validation failures in `Current Actionable Files`; they are too new to route as historical regeneration."
+        )
+    if officecli_source_count:
+        lines.append(
+            "- Add or update an OfficeCLI parser/source regression once the smallest failing sample is identified."
+        )
+    if generator_count or schema_count:
+        lines.append(
+            "- Patch Rongzefu generators or templates when regenerated outputs reproduce the same schema/content failure."
+        )
+    if qa_profile_count or human_review_count:
+        lines.append(
+            "- Update the QA profile only after confirming a warning is project style noise, not a real file-writing defect."
+        )
+    if not any(
+        [
+            regeneration_candidates,
+            fresh_stable_failures,
+            officecli_source_count,
+            generator_count,
+            schema_count,
+            qa_profile_count,
+            human_review_count,
+            latest_actionable_records,
+            has_freshness_gap,
+        ]
+    ):
+        lines.append("- No integration work is currently suggested.")
+
+    return lines
+
+
 def build_summary(records: list[dict], workspace_root: Path) -> str:
     by_status = Counter(record.get("status", "unknown") for record in records)
     by_qa_status = Counter()
@@ -581,6 +795,22 @@ def build_summary(records: list[dict], workspace_root: Path) -> str:
             lines.append(f"- {layer}: {count}")
     else:
         lines.append("- no classified fix layers")
+
+    lines.extend(
+        improvement_plan_lines(
+            records=records,
+            latest_actionable_records=latest_actionable_records,
+            actionable_clusters=actionable_clusters,
+            files_modified_since_latest_qa=files_modified_since_latest_qa,
+            recent_unlogged_files=recent_unlogged_files,
+            recent_unlogged_backlog=recent_unlogged_backlog,
+            regeneration_candidates=regeneration_candidates,
+            fresh_stable_failures=fresh_stable_failures,
+            by_issue_kind=by_issue_kind,
+            by_fix_layer=by_fix_layer,
+            by_issue_pattern=by_issue_pattern,
+        )
+    )
 
     lines.extend(["", "## Repeated File Checks", ""])
     repeated_files = [

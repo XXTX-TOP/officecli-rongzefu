@@ -11,6 +11,8 @@
 - 重复出现的问题要转成三类改进：OfficeCLI 源码、融泽府生成脚本、技能或 README 文档。
 - 同一文件的重复 QA 记录和跨文件重复样式告警，都要通过 `scripts/rzf-summarize-issues` 显式识别。
 - 对同一文件重复复检但状态未变化的情况，也要在摘要里单独标出，避免把“重复确认”误看成“新增进展”。
+- 摘要里的 `Automated Improvement Plan` 会把写文件过程中暴露的问题自动转成优先级、修复归属和下一步动作，维护时先按这里分流。
+- 用户历次指出并补充的十二类文档编写风险已纳入 `docs/rongzefu/document-writing-correction-scope.md`；后续文档修订必须按该范围检查，不只修技术报错。
 - 摘要里的 `Actionable records` 代表历史日志中出现过的可处理记录总数，不等于当前仍待处理的文件数；判断现状要优先看 `Current actionable files`。
 - `Current Actionable Clusters` 会把当前待处理文件按最新失败信号聚合，先看这里能更快分清是“同一类问题扩散到多个文件”，还是“确实有多类新问题并行出现”。
 - `Current actionable files` 只保留最新状态下仍需真实修复的文件；已被识别为 `Historical Regeneration Candidates` 的稳定历史失效件不再混入这里。
@@ -32,6 +34,7 @@
 - 当前本机 OfficeCLI：`/Users/xiongshijie/.local/bin/officecli`
 - 用户级 .NET SDK：`/Users/xiongshijie/.dotnet/dotnet`
 - 项目规则文档：`docs/rongzefu/office-file-policy.md`
+- 文档编写改正范围：`docs/rongzefu/document-writing-correction-scope.md`
 - 维护说明：`docs/rongzefu-maintenance.md`
 - 短板审计：`docs/rongzefu/officecli-gap-audit.md`
 
@@ -75,13 +78,14 @@ scripts/rzf-install-local
 
 1. 先用 OfficeCLI 处理或检查真实 Office 文件。
 2. 用 `scripts/rzf-office-qa` 记录校验、问题列表和文本样本。
-3. 用 `scripts/rzf-summarize-issues` 汇总近期问题，重点看 `Current Actionable Clusters`、`Current actionable files`、重复检查、稳定重复检查、`Historical Regeneration Candidates` 和重复警告模式。
+3. 用 `scripts/rzf-summarize-issues` 汇总近期问题，重点看 `Automated Improvement Plan`、`Current Actionable Clusters`、`Current actionable files`、重复检查、稳定重复检查、`Historical Regeneration Candidates` 和重复警告模式。
    同时关注“Recent Unlogged Office Files”和“Recent Unlogged Backlog”段落，补齐最新产物和 QA 截止线附近的未入库文件。
    若出现 `Files Modified Since Latest QA`，先对这些路径补跑 QA，再决定它们应留在当前队列还是进入历史重生成判断。
    若 `Current actionable files` 为空但仍存在 `Historical Regeneration Candidates`，先按当前生成器或最新可编辑源重生成，不要直接开 OfficeCLI 源码修复。
 4. 判断问题归属：
    - 文件结构无效、解析失败、工具误报：改 OfficeCLI 源码或 QA 规则。
    - 函件格式、措辞、编号、落款、台账字段：改融泽府生成脚本。
+   - 结构层级、事实证据、责任边界、标准依据、整改闭环、语言口径、台账字段、Word/PPT/Excel 联动、培训、风险、版式和版本控制问题：纳入文档编写改正范围。
    - 经常忘记的操作口径：改技能文档、README 或维护文档。
 5. 本地验证通过后提交到 GitHub。
 6. 需要投入使用时，再构建并替换本机 `officecli`。
@@ -101,6 +105,8 @@ scripts/rzf-install-local
 本仓库配合 Codex 自动化持续巡检：
 
 - 汇总 `.officecli-rzf/issues.jsonl`，标出同一文件重复检查和高频问题模式。
+- 自动生成 `Automated Improvement Plan`，把写文件中遇到的问题归入 QA 覆盖、OfficeCLI 源码、融泽府生成器、QA profile 或人工确认。
+- 每次摘要同时输出 `Document Writing Correction Scope`，确保用户指出并补充的十二类写作质量问题进入改正范围。
 - 审核 README、技能文档、脚本和实际输出是否脱节。
 - 识别重复问题并给出低风险修复。
 - 修复后运行基本校验并推送到 GitHub。

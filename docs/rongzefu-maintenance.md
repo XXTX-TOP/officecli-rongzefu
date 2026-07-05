@@ -77,6 +77,14 @@ one-off manual cleanup.
 - `scripts/rzf-summarize-issues` turns the JSONL log into
   `.officecli-rzf/issue-summary.md`, including issue types, fix layers, and the
   improvement queue.
+- The summary includes `Automated Improvement Plan`, which converts the file
+  writing/QA record into a prioritized maintenance route across QA coverage,
+  OfficeCLI source, Rongzefu generators, QA profile, and human review.
+- The summary also repeats the document-writing correction scope from
+  `docs/rongzefu/document-writing-correction-scope.md`, so recurring quality
+  issues across structure, evidence, responsibility, standards, closure,
+  tone, ledgers, Word/PPT/Excel linkage, training, risk, readability, and
+  version control stay in the repair lane.
 - The summary now distinguishes post-cutoff unlogged files from recent backlog:
   `Recent Unlogged Office Files` is for artifacts newer than the latest logged
   QA pass, while `Recent Unlogged Backlog` catches workspace artifacts modified
