@@ -95,6 +95,12 @@
 
 处理：`scripts/rzf-summarize-issues` 现在额外输出 `Recent Unlogged Backlog`，单列最新日志前 7 天内修改、但从未进入 QA 日志的工作区 Office 文件，便于优先补齐近期待办。
 
+### 已入日志文件在最后一次 QA 后被改动时，旧状态会继续误导当前判断
+
+像 `关于定期函告融泽府项目电梯前期问题统计情况的函_20260621.docx` 这类路径，虽然已经在 `.officecli-rzf/issues.jsonl` 里有多次 `fail-validation` 记录，但文件本身后来又被改动过。旧摘要只按“是否已入日志”区分，既不会把它列进未入库段落，也容易让人直接沿用旧 QA 结论。
+
+处理：`scripts/rzf-summarize-issues` 现在额外输出 `Files Modified Since Latest QA`。凡是文件修改时间晚于该路径最后一次 QA 记录的，都先提示补跑 `scripts/rzf-office-qa`，并且在补 QA 前不把它纳入 `Historical Regeneration Candidates`。
+
 ### 仓库内技能样例会污染未入库文件扫描
 
 仓库 `skills/` 下保留了不少参考 `.pptx` 样例，它们不是融泽府当前交付物。如果把仓库目录整体算进“未入库 Office 文件”，摘要会混入大量和真实工作无关的噪音。

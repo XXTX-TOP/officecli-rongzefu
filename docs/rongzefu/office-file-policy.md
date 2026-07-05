@@ -30,6 +30,10 @@ OfficeCLI toolchain.
   failing validation after repeated unchanged QA passes; rebuild them from the
   current generator or latest editable source before opening a new OfficeCLI
   source-fix task.
+- Treat `Files Modified Since Latest QA` as a stronger freshness signal than
+  any old QA result for that path; rerun `scripts/rzf-office-qa` before
+  trusting the logged status or moving the file into historical-regeneration
+  handling.
 - Do not move a file into `Historical Regeneration Candidates` only because it
   failed the same way twice; the file itself should already be old/stale before
   it leaves `Current Actionable Files`.
