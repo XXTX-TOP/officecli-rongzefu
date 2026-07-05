@@ -19,6 +19,7 @@ DEFAULT_WORKSPACE_ROOT = REPO_ROOT.parent
 OFFICE_EXTENSIONS = {".docx", ".xlsx", ".pptx"}
 RECENT_BACKLOG_WINDOW_DAYS = 7
 HISTORICAL_REGEN_MIN_AGE_DAYS = 7
+STALE_QA_MODIFIED_GRACE_SECONDS = 60
 IGNORED_WORKSPACE_PARTS = {
     "自动审核备份",
 }
@@ -384,15 +385,44 @@ def editable_source_hint(file_name: str) -> str:
     return ""
 
 
-def is_historical_regeneration_candidate(file_name: str, latest_logged_at: datetime | None) -> bool:
-    if latest_logged_at is None:
+def modified_since_record(record: dict) -> bool:
+    file_name = str(record.get("file", ""))
+    record_ts = parse_timestamp(str(record.get("timestamp", "")))
+    if not file_name or record_ts is None:
         return False
     path = Path(file_name)
     if not path.exists():
         return False
-    modified_at = datetime.fromtimestamp(path.stat().st_mtime, tz=latest_logged_at.tzinfo)
-    age_days = (latest_logged_at - modified_at).total_seconds() / (24 * 60 * 60)
+    modified_at = datetime.fromtimestamp(path.stat().st_mtime, tz=record_ts.tzinfo)
+    return (modified_at - record_ts).total_seconds() > STALE_QA_MODIFIED_GRACE_SECONDS
+
+
+def is_historical_regeneration_candidate(record: dict, latest_logged_at: datetime | None) -> bool:
+    if modified_since_record(record):
+        return False
+    age_days = file_age_days(record, latest_logged_at)
+    if age_days is None:
+        return False
     return age_days >= HISTORICAL_REGEN_MIN_AGE_DAYS
+
+
+def file_age_days(record: dict, latest_logged_at: datetime | None) -> float | None:
+    if latest_logged_at is None:
+        return None
+    file_name = str(record.get("file", ""))
+    path = Path(file_name)
+    if not path.exists():
+        return None
+    record_ts = parse_timestamp(str(record.get("timestamp", "")))
+    if record_ts is None:
+        return None
+    reference_ts = record_ts.astimezone(latest_logged_at.tzinfo)
+    editable_source = path.with_suffix(".md")
+    if editable_source.exists():
+        editable_ts = datetime.fromtimestamp(editable_source.stat().st_mtime, tz=latest_logged_at.tzinfo)
+        if editable_ts > reference_ts:
+            reference_ts = editable_ts
+    return (latest_logged_at - reference_ts).total_seconds() / (24 * 60 * 60)
 
 
 def build_summary(records: list[dict], workspace_root: Path) -> str:
@@ -438,7 +468,9 @@ def build_summary(records: list[dict], workspace_root: Path) -> str:
         default=None,
     )
     latest_records = [file_records[-1] for _, file_records in sorted(by_file.items())]
+    files_modified_since_latest_qa = [record for record in latest_records if modified_since_record(record)]
     stable_repeated_files = []
+    fresh_stable_failures = []
     for file_name, file_records in sorted(by_file.items()):
         if len(file_records) < 2:
             continue
@@ -447,6 +479,11 @@ def build_summary(records: list[dict], workspace_root: Path) -> str:
             continue
         latest = file_records[-1]
         stable_repeated_files.append((file_name, len(file_records), latest))
+        latest_analysis = issue_analysis(latest)
+        if qa_status(latest, latest_analysis) == "fail-validation":
+            age_days = file_age_days(latest, latest_logged_at)
+            if age_days is not None and age_days < HISTORICAL_REGEN_MIN_AGE_DAYS:
+                fresh_stable_failures.append((file_name, len(file_records), latest, age_days))
 
     regeneration_candidates = []
     regeneration_candidate_files: set[str] = set()
@@ -454,7 +491,7 @@ def build_summary(records: list[dict], workspace_root: Path) -> str:
         latest_analysis = issue_analysis(latest)
         if qa_status(latest, latest_analysis) != "fail-validation":
             continue
-        if not is_historical_regeneration_candidate(file_name, latest_logged_at):
+        if not is_historical_regeneration_candidate(latest, latest_logged_at):
             continue
         regeneration_candidates.append((file_name, count, latest))
         regeneration_candidate_files.add(file_name)
@@ -567,8 +604,17 @@ def build_summary(records: list[dict], workspace_root: Path) -> str:
     lines.extend(["", "## Stable Repeated File Checks", ""])
     if stable_repeated_files:
         for file_name, count, latest in stable_repeated_files:
+            note = ""
+            latest_analysis = issue_analysis(latest)
+            if qa_status(latest, latest_analysis) == "fail-validation":
+                age_days = file_age_days(latest, latest_logged_at)
+                if age_days is not None and age_days < HISTORICAL_REGEN_MIN_AGE_DAYS:
+                    note = (
+                        f" (still in current queue; age {age_days:.1f}d < "
+                        f"{HISTORICAL_REGEN_MIN_AGE_DAYS}d historical threshold)"
+                    )
             lines.append(
-                f"- {count}x {file_name} -> unchanged `{qa_status(latest, issue_analysis(latest))}` latest at {latest.get('timestamp', '')}"
+                f"- {count}x {file_name} -> unchanged `{qa_status(latest, latest_analysis)}` latest at {latest.get('timestamp', '')}{note}"
             )
     else:
         lines.append("- no stable repeated file checks")
@@ -579,8 +625,26 @@ def build_summary(records: list[dict], workspace_root: Path) -> str:
             lines.append(
                 f"- {count}x {file_name} -> unchanged `fail-validation` latest at {latest.get('timestamp', '')}; rerun the current generator or rebuild from the latest editable source before blaming OfficeCLI source{editable_source_hint(file_name)}"
             )
+    elif fresh_stable_failures:
+        lines.append(
+            f"- no stale candidates yet; {len(fresh_stable_failures)} stable `fail-validation` file(s) are still below the {HISTORICAL_REGEN_MIN_AGE_DAYS}-day historical threshold and remain in `Current actionable files`"
+        )
     else:
         lines.append("- no stable fail-validation files waiting for regeneration")
+
+    lines.extend(["", "## Files Modified Since Latest QA", ""])
+    if files_modified_since_latest_qa:
+        for record in files_modified_since_latest_qa:
+            record_ts = parse_timestamp(str(record.get("timestamp", "")))
+            if record_ts is None:
+                continue
+            path = Path(str(record.get("file", "")))
+            modified_at = datetime.fromtimestamp(path.stat().st_mtime, tz=record_ts.tzinfo)
+            lines.append(
+                f"- {record.get('file', '')} -> latest QA at {record.get('timestamp', '')}, file modified at {modified_at.isoformat()}; rerun `scripts/rzf-office-qa` before trusting the logged state{editable_source_hint(record.get('file', ''))}"
+            )
+    else:
+        lines.append("- no files changed after their latest logged QA entry")
 
     lines.extend(["", "## Recent Unlogged Office Files", ""])
     if recent_unlogged_files:
@@ -661,6 +725,8 @@ def build_summary(records: list[dict], workspace_root: Path) -> str:
         lines.append("- Reduce stable repeated file checks when the latest QA state is unchanged, unless a source, generator, or QA-rule change was made.")
     if regeneration_candidates:
         lines.append("- Rebuild historical regeneration candidates from the current generator or latest editable source before opening a new OfficeCLI source fix.")
+    if files_modified_since_latest_qa:
+        lines.append("- Re-run QA for any file listed under `Files Modified Since Latest QA`; its logged state is stale even if the path already exists in `.officecli-rzf/issues.jsonl`.")
     if recent_unlogged_files:
         lines.append("- Run `scripts/rzf-office-qa` on newer unlogged Office files before treating the current summary as complete.")
     if recent_unlogged_backlog:

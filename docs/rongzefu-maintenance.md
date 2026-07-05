@@ -28,6 +28,13 @@ one-off manual cleanup.
   the summary before opening a new source-fix task. It should remain visible
   under `Historical Regeneration Candidates`, not continue to inflate
   `Current Actionable Files`.
+- That historical-regeneration routing needs a freshness gate: newly generated
+  files that already repeated the same `fail-validation` result should stay in
+  `Current Actionable Files` until the file itself is old enough to count as
+  stale, otherwise active July failures get hidden too early.
+- Read `Current Actionable Clusters` before file-by-file triage so several
+  current failures with the same top-level signal are handled as one repair
+  lane instead of several independent bugs.
 - For the recurring `2026-06-21` elevator letters, reproduce historical
   regeneration checks in `/private/tmp` before opening a new OfficeCLI bug.
   Example:
@@ -42,6 +49,10 @@ one-off manual cleanup.
 - Chinese formal letters can legitimately contain file-number spacing, signature
   alignment, mixed CJK/Latin filenames, and numbered clauses; those should be
   classified as project style warnings before treating them as source defects.
+- If `officecli validate` says `Required Types tag not found` but the OOXML
+  package still contains `[Content_Types].xml`, route that sample as an
+  `officecli-parse-bug` / `officecli-source` issue before blaming the editable
+  Rongzefu source.
 - Rongzefu contract drafts can also contain stamp blocks, sign-date placeholders,
   and aligned signature lines with deliberate spacing; those should stay in the
   local QA profile unless they create a real delivery risk.
