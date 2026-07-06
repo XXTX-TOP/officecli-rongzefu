@@ -49,6 +49,9 @@ one-off manual cleanup.
 - Chinese formal letters can legitimately contain file-number spacing, signature
   alignment, mixed CJK/Latin filenames, and numbered clauses; those should be
   classified as project style warnings before treating them as source defects.
+- Dirty Word page fields with cached results, such as `{ PAGE }`, should also
+  stay in the QA profile unless the document shows a real pagination or field
+  rendering failure after a normal Word open/update cycle.
 - If `officecli validate` says `Required Types tag not found` but the OOXML
   package still contains `[Content_Types].xml`, route that sample as an
   `officecli-parse-bug` / `officecli-source` issue before blaming the editable

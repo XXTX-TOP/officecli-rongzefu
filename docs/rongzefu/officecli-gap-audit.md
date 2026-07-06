@@ -22,6 +22,12 @@
 
 处理：融泽府 QA profile 已把合同签章栏、签订日期、法定代表人/委托代理人等对齐占位纳入 `project-style-warning` 识别范围；后续若同类文档再次出现，仅在存在真实交付风险时再转为可处理问题。
 
+### Word 页码脏字段会把已知样式噪音重新抬成待处理问题
+
+2026年7月6日补跑 `融泽府项目_电梯使用安全管理及维保监督作业指导书_A3困人处置增强版.docx` 时，`officecli view issues` 新出现了 `Field marked dirty with cached result`，上下文为 `{ PAGE }`。这和此前已归类的 `Field written but not evaluated` 属于同一类 Word 字段待重算信号，通常只表示文档在 Word 打开或更新目录/页码后会重渲染，不应默认升级为 `pass-with-actionable-review`。
+
+处理：融泽府 QA profile 已把 `{ PAGE }` 页码域上的 `Field marked dirty with cached result` 也纳入 `project-style-warning`；后续只有在真实页码渲染失败、分页异常或交付成品字段结果错误时，才转为可处理问题。
+
 ### 问题日志原来缺少修复归属
 
 早期日志只能看到 `format-review` 或 `review`，不能判断该改 OfficeCLI 源码、生成脚本、QA 规则，还是只需要人工确认。

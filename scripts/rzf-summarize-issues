@@ -207,10 +207,39 @@ def first_line(text: str) -> str:
     return ""
 
 
+def normalize_issue_analysis(analysis: dict) -> dict:
+    issues = analysis.get("issues")
+    if not isinstance(issues, list):
+        return analysis
+
+    reclassified = [
+        classify_issue_block(
+            {
+                "code": str(issue.get("code", "")),
+                "path": str(issue.get("path", "")),
+                "title": str(issue.get("title", "")),
+                "details": str(issue.get("details", "")),
+            }
+        )
+        for issue in issues
+    ]
+    actionable_count = sum(1 for issue in reclassified if issue["actionable"])
+    project_warning_count = sum(1 for issue in reclassified if issue["kind"] == "project-style-warning")
+
+    return {
+        **analysis,
+        "issues": reclassified,
+        "issue_count": analysis.get("issue_count", len(reclassified)),
+        "actionable_count": actionable_count,
+        "project_warning_count": project_warning_count,
+        "needs_officecli_fix": any(issue["fix_layer"] == "officecli-source" for issue in reclassified),
+    }
+
+
 def issue_analysis(record: dict) -> dict:
     analysis = record.get("issue_analysis")
     if analysis:
-        return analysis
+        return normalize_issue_analysis(analysis)
     for command in record.get("commands", []):
         if command.get("name") == "view issues":
             return analyze_issues_output(command.get("output", ""))
@@ -311,6 +340,8 @@ def is_project_warning(title: str, details: str) -> bool:
     if "body paragraph missing first-line indent" in lowered:
         return True
     if "field written but not evaluated" in lowered and "{ page }" in lowered:
+        return True
+    if "field marked dirty with cached result" in lowered and "{ page }" in lowered:
         return True
     return False
 

@@ -48,6 +48,9 @@ OfficeCLI toolchain.
 - If `validate` says `Required Types tag not found` but the package still
   contains `[Content_Types].xml`, route it as an OfficeCLI parser/source issue
   before blaming the Rongzefu editable source.
+- Treat dirty Word page fields such as `{ PAGE }` with cached-result warnings as
+  project style warnings first; they usually indicate a Word re-render on open,
+  not a delivery defect by default.
 - The Rongzefu helper scripts resolve their default log and summary paths from
   the repository itself, so they can be called from the workspace root without
   silently creating a second `.officecli-rzf/`.

@@ -167,6 +167,8 @@ def is_project_warning(title: str, details: str) -> bool:
         return True
     if "field written but not evaluated" in lowered and "{ page }" in lowered:
         return True
+    if "field marked dirty with cached result" in lowered and "{ page }" in lowered:
+        return True
     return False
 
 
