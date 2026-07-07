@@ -52,6 +52,13 @@ one-off manual cleanup.
 - Dirty Word page fields with cached results, such as `{ PAGE }`, should also
   stay in the QA profile unless the document shows a real pagination or field
   rendering failure after a normal Word open/update cycle.
+- Word table-property validation errors around `w:tblBorders`, `w:shd`, or a
+  missing `w:shd/@w:val` should route to the Rongzefu generator/template layer
+  first because they indicate invalid OOXML table property ordering or
+  incomplete shading attributes.
+- Excel merged-cell `text overflow` findings with `suggest.rowHeight` are real
+  layout defects for generated workbooks; classify them as generator/layout work
+  rather than human-review content decisions.
 - If `officecli validate` says `Required Types tag not found` but the OOXML
   package still contains `[Content_Types].xml`, route that sample as an
   `officecli-parse-bug` / `officecli-source` issue before blaming the editable

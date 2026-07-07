@@ -51,6 +51,12 @@ OfficeCLI toolchain.
 - Treat dirty Word page fields such as `{ PAGE }` with cached-result warnings as
   project style warnings first; they usually indicate a Word re-render on open,
   not a delivery defect by default.
+- Treat Word table-property schema failures involving `w:tblBorders`, `w:shd`,
+  or missing `w:shd/@w:val` as generator/template OOXML defects before opening
+  an OfficeCLI parser task.
+- Treat Excel merged-cell `text overflow` findings with `suggest.rowHeight` as
+  real layout work for the Rongzefu generator or workbook row heights, not as
+  Chinese formal-document style noise.
 - The Rongzefu helper scripts resolve their default log and summary paths from
   the repository itself, so they can be called from the workspace root without
   silently creating a second `.officecli-rzf/`.

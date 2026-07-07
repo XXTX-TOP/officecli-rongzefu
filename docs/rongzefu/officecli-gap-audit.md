@@ -28,6 +28,18 @@
 
 处理：融泽府 QA profile 已把 `{ PAGE }` 页码域上的 `Field marked dirty with cached result` 也纳入 `project-style-warning`；后续只有在真实页码渲染失败、分页异常或交付成品字段结果错误时，才转为可处理问题。
 
+### Word 表格属性 schema 失败缺少生成器归属
+
+2026年7月7日补跑 `融泽府二期大面积停电突发事件事故报告_精简版_20260707.docx` 时，`officecli validate` 报 22 个结构错误，集中在 `w:tblBorders` 出现在 schema 不接受的位置、`w:shd` 出现在错误顺序或缺少 `w:val`。这不是正文内容判断问题，也不是中文函件样式噪音，而是 Word 表格属性 OOXML 写法需要由生成器或模板规范化。
+
+处理：`scripts/rzf-office-qa` 和 `scripts/rzf-summarize-issues` 现在会把这类表格属性 schema 失败归入 `validation-schema` / `rongzefu-generator`，摘要会继续保留在当前修复队列，但下一步指向生成器或模板，而不是泛化成人工复核。
+
+### Excel 合并单元格溢出应进入版式生成器队列
+
+2026年7月7日补跑 `融泽府毛坯装修分工表_20260706.xlsx` 时，`officecli view issues` 发现 H12:J12、H13:J13 合并单元格行高不足，并给出 `suggest.rowHeight`。这类问题会影响交付表格可读性，不能像正式函件的文件编号、落款空格一样归为项目样式噪音。
+
+处理：融泽府 QA 分类器已把 `text overflow (merged ...)` 且带 `suggest.rowHeight` 的问题归为 `format-review` / `rongzefu-generator`，提示后续生成分工表、台账或照片表时设置足够行高。
+
 ### 问题日志原来缺少修复归属
 
 早期日志只能看到 `format-review` 或 `review`，不能判断该改 OfficeCLI 源码、生成脚本、QA 规则，还是只需要人工确认。

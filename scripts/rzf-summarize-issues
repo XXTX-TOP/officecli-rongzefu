@@ -9,6 +9,7 @@ from collections import Counter, defaultdict
 from datetime import datetime
 from pathlib import Path
 import re
+import zipfile
 
 
 SCRIPT_DIR = Path(__file__).resolve().parent
@@ -248,28 +249,19 @@ def issue_analysis(record: dict) -> dict:
 
 def validate_analysis(record: dict) -> dict:
     analysis = record.get("validate_analysis")
-    if analysis:
-        return analysis
     for command in record.get("commands", []):
         if command.get("name") != "validate":
             continue
         output = command.get("output", "")
         first = command.get("first_line") or first_line(output)
-        if command.get("exit_code") == 0:
-            return {
-                "kind": "pass",
-                "fix_layer": "none",
-                "actionable": False,
-                "reason": "validation passed",
-                "first_line": first,
-            }
-        return {
-            "kind": "validation-schema",
-            "fix_layer": "source-or-generator",
-            "actionable": True,
-            "reason": "document structure or schema risk",
-            "first_line": first,
-        }
+        return analyze_validate_output(
+            Path(str(record.get("file", ""))),
+            int(command.get("exit_code", 1) or 0),
+            output,
+            first,
+        )
+    if analysis:
+        return analysis
     return {
         "kind": "unknown",
         "fix_layer": "unknown",
@@ -346,6 +338,15 @@ def is_project_warning(title: str, details: str) -> bool:
     return False
 
 
+def is_merged_cell_text_overflow(title: str, details: str) -> bool:
+    lowered = f"{title}\n{details}".lower()
+    return (
+        "text overflow" in lowered
+        and "merged" in lowered
+        and "suggest.rowheight=" in lowered
+    )
+
+
 def classify_issue_block(issue: dict[str, str]) -> dict[str, object]:
     title = issue.get("title", "")
     details = issue.get("details", "")
@@ -357,6 +358,11 @@ def classify_issue_block(issue: dict[str, str]) -> dict[str, object]:
         fix_layer = "rongzefu-generator"
         actionable = True
         reason = "placeholder or unfinished text marker"
+    elif is_merged_cell_text_overflow(title, details):
+        kind = "format-review"
+        fix_layer = "rongzefu-generator"
+        actionable = True
+        reason = "merged-cell row height needs generator or layout fix"
     elif is_project_warning(title, details):
         kind = "project-style-warning"
         fix_layer = "qa-profile"
@@ -384,6 +390,68 @@ def classify_issue_block(issue: dict[str, str]) -> dict[str, object]:
         "fix_layer": fix_layer,
         "actionable": actionable,
         "reason": reason,
+    }
+
+
+def package_has_content_types(path: Path) -> bool:
+    try:
+        with zipfile.ZipFile(path) as archive:
+            return "[Content_Types].xml" in archive.namelist()
+    except (OSError, zipfile.BadZipFile):
+        return False
+
+
+def is_word_table_property_schema_failure(output: str) -> bool:
+    lowered = output.lower()
+    has_table_property_order_error = (
+        "unexpected child element" in lowered
+        and (
+            "wordprocessingml/2006/main:tblborders" in lowered
+            or "wordprocessingml/2006/main:shd" in lowered
+        )
+        and "part: /word/document.xml" in lowered
+    )
+    has_invalid_shading = (
+        "required attribute 'val' is missing" in lowered
+        and "/w:shd" in lowered
+    )
+    return has_table_property_order_error or has_invalid_shading
+
+
+def analyze_validate_output(path: Path, exit_code: int, output: str, first_line_text: str) -> dict[str, object]:
+    if exit_code == 0:
+        return {
+            "kind": "pass",
+            "fix_layer": "none",
+            "actionable": False,
+            "reason": "validation passed",
+            "first_line": first_line_text,
+        }
+
+    if "Required Types tag not found" in output and package_has_content_types(path):
+        return {
+            "kind": "officecli-parse-bug",
+            "fix_layer": "officecli-source",
+            "actionable": True,
+            "reason": "package contains [Content_Types].xml but OfficeCLI validate still rejects the OOXML package root",
+            "first_line": first_line_text,
+        }
+
+    if is_word_table_property_schema_failure(output):
+        return {
+            "kind": "validation-schema",
+            "fix_layer": "rongzefu-generator",
+            "actionable": True,
+            "reason": "Word table properties are schema-invalid; normalize tblPr/tcPr order and w:shd val in the generator",
+            "first_line": first_line_text,
+        }
+
+    return {
+        "kind": "validation-schema",
+        "fix_layer": "source-or-generator",
+        "actionable": True,
+        "reason": "document structure or schema risk",
+        "first_line": first_line_text,
     }
 
 
