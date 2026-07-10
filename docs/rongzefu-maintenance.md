@@ -99,6 +99,10 @@ one-off manual cleanup.
   `Recent Unlogged Office Files` is for artifacts newer than the latest logged
   QA pass, while `Recent Unlogged Backlog` catches workspace artifacts modified
   shortly before that cutoff but never logged.
+- Workspace discovery and live summary queues should ignore backup-only
+  artifacts, including `自动审核备份/` copies, `.before_*` snapshots, and
+  `_pre_xmlfix` repair-before-change files, so current counts stay focused on real
+  deliverables while historical log evidence remains preserved.
 - `scripts/rzf-install-local` builds this fork and installs it as the local
   `officecli` when the .NET SDK is available.
 

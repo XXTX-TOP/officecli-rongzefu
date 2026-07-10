@@ -73,6 +73,10 @@ OfficeCLI toolchain.
   delivery artifacts.
 - Ignore `自动审核备份/` copies in unlogged-file sections; those are QA
   byproducts, not fresh delivery files that still need logging.
+- Ignore `.before_*` and `_pre_xmlfix` repair-before-change copies in
+  unlogged-file sections and live summary queues; those preserve the
+  pre-repair state and should not be treated as delivery artifacts needing
+  routine QA logging or current repair routing.
 - After source changes, build the fork and prepare local installation with
   `scripts/rzf-install-local`; replacing the active local binary requires
   explicit approval.

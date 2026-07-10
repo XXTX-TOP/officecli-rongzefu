@@ -23,7 +23,7 @@
 - 如果 `validate` 报 `Required Types tag not found`，但包内实际存在 `[Content_Types].xml`，先按 OfficeCLI 解析边界处理，不要直接把它归为源文件已损坏。
 - 工作区里新生成但尚未写入 QA 日志的 Office 文件，也要通过 `scripts/rzf-summarize-issues` 显式标出，避免把“没检”误看成“没问题”。
 - 如果最新日志时间点之前几天内已经产出了不少 Office 文件，但它们从未进入 QA 日志，也要在摘要里的 `Recent Unlogged Backlog` 单独提示，避免把“卡在 QA 截止线前的积压”误看成“当前工作区很干净”。
-- `Recent Unlogged Office Files` 和 `Recent Unlogged Backlog` 只看融泽府工作区真实交付物，不把仓库内技能样例 `.pptx` 或 `自动审核备份/` 里的 QA 备份副本混进待办噪音里。
+- `Recent Unlogged Office Files`、`Recent Unlogged Backlog` 和当前修复队列只看融泽府工作区真实交付物，不把仓库内技能样例 `.pptx`、`自动审核备份/` 里的 QA 备份副本、`.before_*` 或 `_pre_xmlfix` 修复前备份混进待办噪音里；若这类备份已入日志，摘要只保留总数提示，不把它计入 live 队列。
 - 本地 `officecli` 可执行文件要来自这个分支，但替换 `~/.local/bin/officecli` 前必须得到明确授权。
 - GitHub 仓库和本地工具链要一起迭代，不能只停留在临时文件。
 

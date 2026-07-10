@@ -24,6 +24,10 @@ STALE_QA_MODIFIED_GRACE_SECONDS = 60
 IGNORED_WORKSPACE_PARTS = {
     "自动审核备份",
 }
+IGNORED_WORKSPACE_NAME_MARKERS = {
+    ".before_",
+    "_pre_xmlfix",
+}
 DOCUMENT_WRITING_CORRECTION_SCOPE = [
     (
         "Structure hierarchy",
@@ -144,13 +148,27 @@ def parse_timestamp(value: str) -> datetime | None:
 def should_scan_workspace_file(path: Path) -> bool:
     if not path.is_file() or path.suffix.lower() not in OFFICE_EXTENSIONS:
         return False
-    if any(part.startswith(".") for part in path.parts):
-        return False
-    if path == REPO_ROOT or REPO_ROOT in path.parents:
-        return False
-    if any(part in IGNORED_WORKSPACE_PARTS for part in path.parts):
+    if is_ignored_workspace_artifact_path(path):
         return False
     return True
+
+
+def is_ignored_workspace_artifact_path(path: Path) -> bool:
+    lowered_name = path.name.lower()
+    if any(marker in lowered_name for marker in IGNORED_WORKSPACE_NAME_MARKERS):
+        return True
+    if any(part.startswith(".") for part in path.parts):
+        return True
+    if path == REPO_ROOT or REPO_ROOT in path.parents:
+        return True
+    return any(part in IGNORED_WORKSPACE_PARTS for part in path.parts)
+
+
+def is_live_summary_record(record: dict) -> bool:
+    file_name = str(record.get("file", ""))
+    if not file_name:
+        return True
+    return not is_ignored_workspace_artifact_path(Path(file_name))
 
 
 def discover_recent_unlogged_files(records: list[dict], workspace_root: Path) -> list[Path]:
@@ -739,7 +757,10 @@ def improvement_plan_lines(
 
 
 def build_summary(records: list[dict], workspace_root: Path) -> str:
-    by_status = Counter(record.get("status", "unknown") for record in records)
+    live_records = [record for record in records if is_live_summary_record(record)]
+    ignored_records = [record for record in records if not is_live_summary_record(record)]
+
+    by_status = Counter(record.get("status", "unknown") for record in live_records)
     by_qa_status = Counter()
     by_file = defaultdict(list)
     by_command_summary = Counter()
@@ -749,7 +770,7 @@ def build_summary(records: list[dict], workspace_root: Path) -> str:
     actionable_records = 0
     project_warning_total = 0
 
-    for record in records:
+    for record in live_records:
         by_file[record.get("file", "")].append(record)
         analysis = issue_analysis(record)
         validation = validate_analysis(record)
@@ -770,14 +791,14 @@ def build_summary(records: list[dict], workspace_root: Path) -> str:
             if summary not in {"ok", "sample"}:
                 by_command_summary[summary] += 1
 
-    recent_unlogged_files = discover_recent_unlogged_files(records, workspace_root)
+    recent_unlogged_files = discover_recent_unlogged_files(live_records, workspace_root)
     recent_unlogged_backlog = discover_recent_unlogged_backlog(
-        records,
+        live_records,
         workspace_root,
         RECENT_BACKLOG_WINDOW_DAYS,
     )
     latest_logged_at = max(
-        (ts for ts in (parse_timestamp(str(record.get("timestamp", ""))) for record in records) if ts is not None),
+        (ts for ts in (parse_timestamp(str(record.get("timestamp", ""))) for record in live_records) if ts is not None),
         default=None,
     )
     latest_records = [file_records[-1] for _, file_records in sorted(by_file.items())]
@@ -826,6 +847,8 @@ def build_summary(records: list[dict], workspace_root: Path) -> str:
         "# Rongzefu OfficeCLI issue summary",
         "",
         f"Records: {len(records)}",
+        f"Live workspace records: {len(live_records)}",
+        f"Non-delivery logged records excluded: {len(ignored_records)}",
         f"Actionable records: {actionable_records}",
         f"Current actionable files: {len(latest_actionable_records)}",
         f"Known project warning count: {project_warning_total}",
@@ -897,7 +920,7 @@ def build_summary(records: list[dict], workspace_root: Path) -> str:
 
     lines.extend(
         improvement_plan_lines(
-            records=records,
+            records=live_records,
             latest_actionable_records=latest_actionable_records,
             actionable_clusters=actionable_clusters,
             files_modified_since_latest_qa=files_modified_since_latest_qa,
