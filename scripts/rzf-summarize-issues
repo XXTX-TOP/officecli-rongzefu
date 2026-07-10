@@ -155,6 +155,8 @@ def should_scan_workspace_file(path: Path) -> bool:
 
 def is_ignored_workspace_artifact_path(path: Path) -> bool:
     lowered_name = path.name.lower()
+    if lowered_name.startswith("~$"):
+        return True
     if any(marker in lowered_name for marker in IGNORED_WORKSPACE_NAME_MARKERS):
         return True
     if any(part.startswith(".") for part in path.parts):

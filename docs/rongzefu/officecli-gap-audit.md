@@ -123,7 +123,7 @@
 
 仓库 `skills/` 下保留了不少参考 `.pptx` 样例，它们不是融泽府当前交付物。如果把仓库目录整体算进“未入库 Office 文件”，摘要会混入大量和真实工作无关的噪音。
 
-处理：`scripts/rzf-summarize-issues` 现在在未入库文件扫描和 live summary 队列中排除仓库自身路径，并忽略 `自动审核备份/` 里的 QA 备份副本、`.before_*` 快照和 `_pre_xmlfix` 修复前备份，只保留融泽府工作区里的真实 Office 产物；若备份样本已写入 JSONL，摘要仅保留排除数量提示，不把它继续抬入 `Current Actionable Files`。
+处理：`scripts/rzf-summarize-issues` 现在在未入库文件扫描和 live summary 队列中排除仓库自身路径，并忽略 `~$` Word 临时锁文件、`自动审核备份/` 里的 QA 备份副本、`.before_*` 快照和 `_pre_xmlfix` 修复前备份，只保留融泽府工作区里的真实 Office 产物；若备份样本已写入 JSONL，摘要仅保留排除数量提示，不把它继续抬入 `Current Actionable Files`。
 
 ### QA 脚本默认路径曾依赖当前目录
 

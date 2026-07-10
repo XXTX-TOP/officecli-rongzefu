@@ -71,6 +71,8 @@ OfficeCLI toolchain.
 - Ignore Office sample assets stored inside the repository itself when reading
   unlogged-file sections; those are reference materials, not live Rongzefu
   delivery artifacts.
+- Ignore Word temporary lock files whose names start with `~$`; those are
+  editor byproducts, not Office deliverables.
 - Ignore `自动审核备份/` copies in unlogged-file sections; those are QA
   byproducts, not fresh delivery files that still need logging.
 - Ignore `.before_*` and `_pre_xmlfix` repair-before-change copies in
