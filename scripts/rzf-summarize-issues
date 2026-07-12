@@ -290,6 +290,29 @@ def validate_analysis(record: dict) -> dict:
     }
 
 
+def primary_actionable_analysis(record: dict) -> dict:
+    """Return the fix layer that explains the current actionable signal."""
+
+    validation = validate_analysis(record)
+    if validation.get("actionable"):
+        return validation
+
+    analysis = issue_analysis(record)
+    actionable_issues = [
+        issue for issue in analysis.get("issues", []) if issue.get("actionable")
+    ]
+    if actionable_issues:
+        issue = actionable_issues[0]
+        return {
+            "kind": issue.get("kind", "review"),
+            "fix_layer": issue.get("fix_layer", "human-review"),
+            "actionable": True,
+            "reason": issue.get("reason", "view issues found actionable findings"),
+        }
+
+    return validation
+
+
 def extract_issue_counts(output: str) -> dict[str, int]:
     counts: dict[str, int] = {}
     found = re.search(r"Found\s+(\d+)\s+issue", output, flags=re.IGNORECASE)
@@ -695,12 +718,12 @@ def improvement_plan_lines(
         )
         for signal, cluster_records in sorted_clusters[:5]:
             sample = cluster_records[0]
-            validation = validate_analysis(sample)
+            analysis = primary_actionable_analysis(sample)
             lines.append(
-                f"- {len(cluster_records)} file(s): `{signal}` -> `{validation.get('fix_layer', 'unknown')}`"
+                f"- {len(cluster_records)} file(s): `{signal}` -> `{analysis.get('fix_layer', 'unknown')}`"
             )
             lines.append(f"  - Sample: {sample.get('file', '')}")
-            reason = validation.get("reason", "")
+            reason = analysis.get("reason", "")
             if reason:
                 lines.append(f"  - Why: {reason}")
     else:

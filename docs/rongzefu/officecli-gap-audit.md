@@ -40,6 +40,12 @@
 
 处理：融泽府 QA 分类器已把 `text overflow (merged ...)` 且带 `suggest.rowHeight` 的问题归为 `format-review` / `rongzefu-generator`，提示后续生成分工表、台账或照片表时设置足够行高。
 
+### 当前失败簇曾优先显示验证通过结论
+
+2026年7月12日补跑设备房标准化改造文件后，`Current Failure Clusters` 仍保留 `融泽府毛坯装修分工表_20260706.xlsx` 的 `view issues: Found 2 issue(s)`。该文件 `validate` 已通过，但 `view issues` 的合并单元格溢出仍是当前可处理问题；旧摘要在失败簇说明里优先读取 `validate_analysis`，因此把该簇显示成 `none` / `validation passed`，和 `format-review` / `rongzefu-generator` 的真实修复归属不一致。
+
+处理：`scripts/rzf-summarize-issues` 现在会先使用可处理的验证失败；若验证通过但 `view issues` 仍有 actionable findings，则用第一条可处理 issue 的 `fix_layer` 和 `reason` 说明当前失败簇，避免把版式生成器问题误写成无修复层。
+
 ### 问题日志原来缺少修复归属
 
 早期日志只能看到 `format-review` 或 `review`，不能判断该改 OfficeCLI 源码、生成脚本、QA 规则，还是只需要人工确认。
