@@ -83,6 +83,12 @@
 
 处理：`scripts/rzf-summarize-issues` 现在只有在文件本身已陈旧的前提下，才会把稳定 `fail-validation` 文件转入 `Historical Regeneration Candidates`；新近生成且仍失败的文件继续留在 `Current actionable files`。
 
+### 历史阈值临界提示曾出现四舍五入误读
+
+2026年7月13日汇总时，`关于定期函告融泽府项目电梯前期问题统计情况的函_20260621.docx` 和 `关于督促融泽府项目消防安全问题限期整改的函_20260616.docx` 已接近 7 天历史阈值，但实际年龄仍略低于 7 天。旧摘要把年龄显示为一位小数，出现了 `age 7.0d < 7d historical threshold` 这种看似自相矛盾的提示。
+
+处理：`scripts/rzf-summarize-issues` 的临界年龄提示改为两位小数，保留原有 7 天判定逻辑，但避免把 6.97 天四舍五入成 7.0 天后误导维护判断。
+
 ### `Required Types tag not found` 会把疑似解析边界误判成源文件损坏
 
 2026年7月4日复检 3 份垃圾桶点位函件时，`officecli validate` 继续报 `Required Types tag not found`，但 ZIP 包内实际存在 `[Content_Types].xml`。这说明至少这组样本不能简单归类为“源文件丢件损坏”，而应优先视作 OfficeCLI 对某类 OOXML 根节点写法的解析边界。

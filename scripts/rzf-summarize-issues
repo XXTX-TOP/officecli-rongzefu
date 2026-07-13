@@ -987,7 +987,7 @@ def build_summary(records: list[dict], workspace_root: Path) -> str:
                 age_days = file_age_days(latest, latest_logged_at)
                 if age_days is not None and age_days < HISTORICAL_REGEN_MIN_AGE_DAYS:
                     note = (
-                        f" (still in current queue; age {age_days:.1f}d < "
+                        f" (still in current queue; age {age_days:.2f}d < "
                         f"{HISTORICAL_REGEN_MIN_AGE_DAYS}d historical threshold)"
                     )
             lines.append(
