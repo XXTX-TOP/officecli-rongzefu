@@ -54,9 +54,10 @@ OfficeCLI toolchain.
 - Treat Word table-property schema failures involving `w:tblBorders`, `w:shd`,
   or missing `w:shd/@w:val` as generator/template OOXML defects before opening
   an OfficeCLI parser task.
-- Treat Excel merged-cell `text overflow` findings with `suggest.rowHeight` as
-  real layout work for the Rongzefu generator or workbook row heights, not as
-  Chinese formal-document style noise.
+- Treat Excel `text overflow` findings with `suggest.rowHeight` or
+  `clear customHeight` auto-fit suggestions as real layout work for the
+  Rongzefu generator or workbook row heights, not as Chinese formal-document
+  style noise.
 - The Rongzefu helper scripts resolve their default log and summary paths from
   the repository itself, so they can be called from the workspace root without
   silently creating a second `.officecli-rzf/`.
@@ -75,8 +76,9 @@ OfficeCLI toolchain.
   editor byproducts, not Office deliverables.
 - Ignore `自动审核备份/` copies in unlogged-file sections; those are QA
   byproducts, not fresh delivery files that still need logging.
-- Ignore `.before_*` and `_pre_xmlfix` repair-before-change copies in
-  unlogged-file sections and live summary queues; those preserve the
+- Ignore `.before_*`, `.pre_ooxml_repair`, and `_pre_xmlfix`
+  repair-before-change copies in unlogged-file sections and live summary
+  queues; those preserve the
   pre-repair state and should not be treated as delivery artifacts needing
   routine QA logging or current repair routing.
 - After source changes, build the fork and prepare local installation with

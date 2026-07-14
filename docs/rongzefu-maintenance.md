@@ -56,9 +56,10 @@ one-off manual cleanup.
   missing `w:shd/@w:val` should route to the Rongzefu generator/template layer
   first because they indicate invalid OOXML table property ordering or
   incomplete shading attributes.
-- Excel merged-cell `text overflow` findings with `suggest.rowHeight` are real
-  layout defects for generated workbooks; classify them as generator/layout work
-  rather than human-review content decisions.
+- Excel `text overflow` findings with `suggest.rowHeight` or
+  `clear customHeight` auto-fit suggestions are real layout defects for
+  generated workbooks; classify them as generator/layout work rather than
+  human-review content decisions.
 - If `officecli validate` says `Required Types tag not found` but the OOXML
   package still contains `[Content_Types].xml`, route that sample as an
   `officecli-parse-bug` / `officecli-source` issue before blaming the editable
@@ -101,9 +102,9 @@ one-off manual cleanup.
   shortly before that cutoff but never logged.
 - Workspace discovery and live summary queues should ignore backup-only
   artifacts, including `~$` Word temporary lock files, `自动审核备份/` copies,
-  `.before_*` snapshots, and `_pre_xmlfix` repair-before-change files, so
-  current counts stay focused on real deliverables while historical log
-  evidence remains preserved.
+  `.before_*` snapshots, `.pre_ooxml_repair` snapshots, and `_pre_xmlfix`
+  repair-before-change files, so current counts stay focused on real
+  deliverables while historical log evidence remains preserved.
 - `scripts/rzf-install-local` builds this fork and installs it as the local
   `officecli` when the .NET SDK is available.
 

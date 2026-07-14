@@ -34,11 +34,11 @@
 
 处理：`scripts/rzf-office-qa` 和 `scripts/rzf-summarize-issues` 现在会把这类表格属性 schema 失败归入 `validation-schema` / `rongzefu-generator`，摘要会继续保留在当前修复队列，但下一步指向生成器或模板，而不是泛化成人工复核。
 
-### Excel 合并单元格溢出应进入版式生成器队列
+### Excel 行高溢出应进入版式生成器队列
 
 2026年7月7日补跑 `融泽府毛坯装修分工表_20260706.xlsx` 时，`officecli view issues` 发现 H12:J12、H13:J13 合并单元格行高不足，并给出 `suggest.rowHeight`。这类问题会影响交付表格可读性，不能像正式函件的文件编号、落款空格一样归为项目样式噪音。
 
-处理：融泽府 QA 分类器已把 `text overflow (merged ...)` 且带 `suggest.rowHeight` 的问题归为 `format-review` / `rongzefu-generator`，提示后续生成分工表、台账或照片表时设置足够行高。
+处理：融泽府 QA 分类器已把 `text overflow` 且带 `suggest.rowHeight` 或 `clear customHeight` 自动适配建议的问题归为 `format-review` / `rongzefu-generator`，提示后续生成分工表、台账或照片表时设置足够行高或放开行高自动适配。
 
 ### 当前失败簇曾优先显示验证通过结论
 
@@ -135,7 +135,7 @@
 
 仓库 `skills/` 下保留了不少参考 `.pptx` 样例，它们不是融泽府当前交付物。如果把仓库目录整体算进“未入库 Office 文件”，摘要会混入大量和真实工作无关的噪音。
 
-处理：`scripts/rzf-summarize-issues` 现在在未入库文件扫描和 live summary 队列中排除仓库自身路径，并忽略 `~$` Word 临时锁文件、`自动审核备份/` 里的 QA 备份副本、`.before_*` 快照和 `_pre_xmlfix` 修复前备份，只保留融泽府工作区里的真实 Office 产物；若备份样本已写入 JSONL，摘要仅保留排除数量提示，不把它继续抬入 `Current Actionable Files`。
+处理：`scripts/rzf-summarize-issues` 现在在未入库文件扫描和 live summary 队列中排除仓库自身路径，并忽略 `~$` Word 临时锁文件、`自动审核备份/` 里的 QA 备份副本、`.before_*` 快照、`.pre_ooxml_repair` 和 `_pre_xmlfix` 修复前备份，只保留融泽府工作区里的真实 Office 产物；若备份样本已写入 JSONL，摘要仅保留排除数量提示，不把它继续抬入 `Current Actionable Files`。
 
 ### QA 脚本默认路径曾依赖当前目录
 

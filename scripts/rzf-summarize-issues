@@ -26,6 +26,7 @@ IGNORED_WORKSPACE_PARTS = {
 }
 IGNORED_WORKSPACE_NAME_MARKERS = {
     ".before_",
+    ".pre_ooxml_repair",
     "_pre_xmlfix",
 }
 DOCUMENT_WRITING_CORRECTION_SCOPE = [
@@ -381,12 +382,14 @@ def is_project_warning(title: str, details: str) -> bool:
     return False
 
 
-def is_merged_cell_text_overflow(title: str, details: str) -> bool:
+def is_excel_text_overflow_layout_issue(title: str, details: str) -> bool:
     lowered = f"{title}\n{details}".lower()
     return (
         "text overflow" in lowered
-        and "merged" in lowered
-        and "suggest.rowheight=" in lowered
+        and (
+            ("merged" in lowered and "suggest.rowheight=" in lowered)
+            or ("clear customheight" in lowered and "auto-fit" in lowered)
+        )
     )
 
 
@@ -401,11 +404,11 @@ def classify_issue_block(issue: dict[str, str]) -> dict[str, object]:
         fix_layer = "rongzefu-generator"
         actionable = True
         reason = "placeholder or unfinished text marker"
-    elif is_merged_cell_text_overflow(title, details):
+    elif is_excel_text_overflow_layout_issue(title, details):
         kind = "format-review"
         fix_layer = "rongzefu-generator"
         actionable = True
-        reason = "merged-cell row height needs generator or layout fix"
+        reason = "Excel row height needs generator or layout fix"
     elif is_project_warning(title, details):
         kind = "project-style-warning"
         fix_layer = "qa-profile"
