@@ -42,6 +42,9 @@ OfficeCLI toolchain.
   any old QA result for that path; rerun `scripts/rzf-office-qa` before
   trusting the logged status or moving the file into historical-regeneration
   handling.
+- After rerunning QA for a modified logged file, run
+  `scripts/rzf-summarize-issues --print` again and confirm `P0 QA coverage`
+  no longer names that file before using the queue state.
 - Do not move a file into `Historical Regeneration Candidates` only because it
   failed the same way twice; the file itself should already be old/stale before
   it leaves `Current Actionable Files`.

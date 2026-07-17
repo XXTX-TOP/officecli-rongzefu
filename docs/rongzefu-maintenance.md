@@ -35,6 +35,9 @@ one-off manual cleanup.
 - Read `Current Actionable Clusters` before file-by-file triage so several
   current failures with the same top-level signal are handled as one repair
   lane instead of several independent bugs.
+- When `Files Modified Since Latest QA` appears, rerun `scripts/rzf-office-qa`
+  for those paths, then regenerate the summary and confirm `P0 QA coverage` is
+  clear before trusting the current repair queue.
 - For the recurring `2026-06-21` elevator letters, reproduce historical
   regeneration checks in `/private/tmp` before opening a new OfficeCLI bug.
   Example:
@@ -100,6 +103,10 @@ one-off manual cleanup.
   `Recent Unlogged Office Files` is for artifacts newer than the latest logged
   QA pass, while `Recent Unlogged Backlog` catches workspace artifacts modified
   shortly before that cutoff but never logged.
+- The summary also treats `Files Modified Since Latest QA` as a blocking
+  freshness gap. A maintenance run should close that gap with a new QA record
+  and a second summary pass before deciding source, generator, or QA-profile
+  work.
 - Workspace discovery and live summary queues should ignore backup-only
   artifacts, including `~$` Word temporary lock files, `自动审核备份/` copies,
   `.before_*` snapshots, `.pre_ooxml_repair` snapshots, and `_pre_xmlfix`

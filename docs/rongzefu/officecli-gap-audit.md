@@ -131,6 +131,12 @@
 
 处理：`scripts/rzf-summarize-issues` 现在额外输出 `Files Modified Since Latest QA`。凡是文件修改时间晚于该路径最后一次 QA 记录的，都先提示补跑 `scripts/rzf-office-qa`，并且在补 QA 前不把它纳入 `Historical Regeneration Candidates`。
 
+### 已修改文件补 QA 后需要二次汇总确认
+
+2026年7月17日巡检时，`融泽府项目_电梯使用安全管理及维保监督作业指导书_A4附件表单完整版.docx` 因文件修改时间晚于最后一次 QA，被摘要列入 `Files Modified Since Latest QA`。补跑 `scripts/rzf-office-qa` 后，该文件最新状态为 `pass-with-project-warnings`，没有新增可处理缺陷；再次运行 `scripts/rzf-summarize-issues --print` 后，`P0 QA coverage` 变为当前日志覆盖无新缺口。
+
+处理：维护规则补充为闭环步骤：只补跑 QA 不够，必须再生成一次摘要并确认 `P0 QA coverage` 不再提示该文件，之后才能采信 `Current Actionable Files`、`Current Actionable Clusters` 和历史重生成队列。
+
 ### 仓库内技能样例会污染未入库文件扫描
 
 仓库 `skills/` 下保留了不少参考 `.pptx` 样例，它们不是融泽府当前交付物。如果把仓库目录整体算进“未入库 Office 文件”，摘要会混入大量和真实工作无关的噪音。
