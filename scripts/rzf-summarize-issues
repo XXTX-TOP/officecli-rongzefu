@@ -656,7 +656,7 @@ def improvement_plan_lines(
         )
         if files_modified_since_latest_qa:
             lines.append(
-                f"  - {len(files_modified_since_latest_qa)} logged file(s) changed after their latest QA record."
+                f"  - {len(files_modified_since_latest_qa)} logged file(s) changed more than {STALE_QA_MODIFIED_GRACE_SECONDS}s after their latest QA record."
             )
         if recent_unlogged_files:
             lines.append(f"  - {len(recent_unlogged_files)} newer Office file(s) are missing from the QA log.")
@@ -665,7 +665,9 @@ def improvement_plan_lines(
                 f"  - {len(recent_unlogged_backlog)} recent pre-cutoff Office file(s) are still missing from the QA log."
             )
     else:
-        lines.append("- P0 QA coverage: current log coverage has no newer or near-cutoff file gap.")
+        lines.append(
+            f"- P0 QA coverage: current log coverage has no unlogged file or >{STALE_QA_MODIFIED_GRACE_SECONDS}s stale logged-file gap."
+        )
 
     officecli_source_count = int(by_fix_layer.get("officecli-source", 0) or 0)
     if officecli_source_count:
@@ -1024,7 +1026,9 @@ def build_summary(records: list[dict], workspace_root: Path) -> str:
                 f"- {record.get('file', '')} -> latest QA at {record.get('timestamp', '')}, file modified at {modified_at.isoformat()}; rerun `scripts/rzf-office-qa` before trusting the logged state{editable_source_hint(record.get('file', ''))}"
             )
     else:
-        lines.append("- no files changed after their latest logged QA entry")
+        lines.append(
+            f"- no files changed more than {STALE_QA_MODIFIED_GRACE_SECONDS}s after their latest logged QA entry"
+        )
 
     lines.extend(["", "## Recent Unlogged Office Files", ""])
     if recent_unlogged_files:

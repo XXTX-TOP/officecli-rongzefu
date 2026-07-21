@@ -37,7 +37,8 @@ one-off manual cleanup.
   lane instead of several independent bugs.
 - When `Files Modified Since Latest QA` appears, rerun `scripts/rzf-office-qa`
   for those paths, then regenerate the summary and confirm `P0 QA coverage` is
-  clear before trusting the current repair queue.
+  clear before trusting the current repair queue. A logged file is only stale
+  after the script's 60-second post-QA mtime grace window.
 - For the recurring `2026-06-21` elevator letters, reproduce historical
   regeneration checks in `/private/tmp` before opening a new OfficeCLI bug.
   Example:
@@ -104,9 +105,10 @@ one-off manual cleanup.
   QA pass, while `Recent Unlogged Backlog` catches workspace artifacts modified
   shortly before that cutoff but never logged.
 - The summary also treats `Files Modified Since Latest QA` as a blocking
-  freshness gap. A maintenance run should close that gap with a new QA record
-  and a second summary pass before deciding source, generator, or QA-profile
-  work.
+  freshness gap when the file mtime is more than 60 seconds newer than that
+  path's latest QA record. A maintenance run should close that gap with a new
+  QA record and a second summary pass before deciding source, generator, or
+  QA-profile work.
 - Workspace discovery and live summary queues should ignore backup-only
   artifacts, including `~$` Word temporary lock files, `自动审核备份/` copies,
   `.before_*` snapshots, `.pre_ooxml_repair` snapshots, and `_pre_xmlfix`

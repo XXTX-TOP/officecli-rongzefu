@@ -129,13 +129,19 @@
 
 像 `关于定期函告融泽府项目电梯前期问题统计情况的函_20260621.docx` 这类路径，虽然已经在 `.officecli-rzf/issues.jsonl` 里有多次 `fail-validation` 记录，但文件本身后来又被改动过。旧摘要只按“是否已入日志”区分，既不会把它列进未入库段落，也容易让人直接沿用旧 QA 结论。
 
-处理：`scripts/rzf-summarize-issues` 现在额外输出 `Files Modified Since Latest QA`。凡是文件修改时间晚于该路径最后一次 QA 记录的，都先提示补跑 `scripts/rzf-office-qa`，并且在补 QA 前不把它纳入 `Historical Regeneration Candidates`。
+处理：`scripts/rzf-summarize-issues` 现在额外输出 `Files Modified Since Latest QA`。凡是文件修改时间超过 60 秒容差后仍晚于该路径最后一次 QA 记录的，都先提示补跑 `scripts/rzf-office-qa`，并且在补 QA 前不把它纳入 `Historical Regeneration Candidates`。
 
 ### 已修改文件补 QA 后需要二次汇总确认
 
 2026年7月17日巡检时，`融泽府项目_电梯使用安全管理及维保监督作业指导书_A4附件表单完整版.docx` 因文件修改时间晚于最后一次 QA，被摘要列入 `Files Modified Since Latest QA`。补跑 `scripts/rzf-office-qa` 后，该文件最新状态为 `pass-with-project-warnings`，没有新增可处理缺陷；再次运行 `scripts/rzf-summarize-issues --print` 后，`P0 QA coverage` 变为当前日志覆盖无新缺口。
 
 处理：维护规则补充为闭环步骤：只补跑 QA 不够，必须再生成一次摘要并确认 `P0 QA coverage` 不再提示该文件，之后才能采信 `Current Actionable Files`、`Current Actionable Clusters` 和历史重生成队列。
+
+### QA 日志时间与文件 mtime 只有数秒差时不应误报
+
+2026年7月21日巡检时，`融泽府项目_电梯使用安全管理及维保监督作业指导书_A4附件表单完整版.docx` 的文件 mtime 比最新 QA 日志时间晚约 8 秒，但仍处在脚本的 60 秒写入/文件关闭容差内。旧摘要的空列表文案写成“没有晚于 QA 的修改”，容易让人误以为脚本做的是严格时间比较。
+
+处理：摘要空列表和 P0 文案改为明确说明 60 秒容差；README、维护说明、文件政策和技能文档同步该口径。
 
 ### 仓库内技能样例会污染未入库文件扫描
 

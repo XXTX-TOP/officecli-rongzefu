@@ -39,9 +39,9 @@ OfficeCLI toolchain.
   current generator or latest editable source before opening a new OfficeCLI
   source-fix task.
 - Treat `Files Modified Since Latest QA` as a stronger freshness signal than
-  any old QA result for that path; rerun `scripts/rzf-office-qa` before
-  trusting the logged status or moving the file into historical-regeneration
-  handling.
+  any old QA result for that path when the file changed more than the script's
+  60-second post-QA grace window; rerun `scripts/rzf-office-qa` before trusting
+  the logged status or moving the file into historical-regeneration handling.
 - After rerunning QA for a modified logged file, run
   `scripts/rzf-summarize-issues --print` again and confirm `P0 QA coverage`
   no longer names that file before using the queue state.
