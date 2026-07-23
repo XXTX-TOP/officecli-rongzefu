@@ -26,6 +26,9 @@ OfficeCLI toolchain.
   training, risk control, layout, and version checks.
 - Treat `Actionable records` as historical log volume, and use `Current
   Actionable Files` to decide what still needs work in the latest file state.
+- Treat `Historical known project warning count` as cumulative recurrence
+  volume that grows with no-delta rechecks; use `Latest-state known project
+  warning count` for the current project-warning scale.
 - Read `Current Actionable Clusters` before diving into individual files so
   same-signal schema failures do not get misread as several unrelated defects.
 - Treat `Current Actionable Files` as the post-filter queue of files that still

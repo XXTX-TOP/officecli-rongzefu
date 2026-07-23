@@ -696,7 +696,7 @@ def improvement_plan_lines(
     qa_profile_count = int(by_fix_layer.get("qa-profile", 0) or 0)
     if qa_profile_count:
         lines.append(
-            f"- P2 QA profile: {qa_profile_count} project-style warning(s) are already separated from real defects."
+            f"- P2 QA profile: {qa_profile_count} historical project-style warning signal(s) are already separated from real defects."
         )
         lines.append(
             "  - Keep the classifier strict: only promote a recurring warning when it creates a delivery or validation risk."
@@ -832,6 +832,10 @@ def build_summary(records: list[dict], workspace_root: Path) -> str:
         default=None,
     )
     latest_records = [file_records[-1] for _, file_records in sorted(by_file.items())]
+    latest_project_warning_total = sum(
+        int(issue_analysis(record).get("project_warning_count", 0) or 0)
+        for record in latest_records
+    )
     files_modified_since_latest_qa = [record for record in latest_records if modified_since_record(record)]
     stable_repeated_files = []
     fresh_stable_failures = []
@@ -881,7 +885,8 @@ def build_summary(records: list[dict], workspace_root: Path) -> str:
         f"Non-delivery logged records excluded: {len(ignored_records)}",
         f"Actionable records: {actionable_records}",
         f"Current actionable files: {len(latest_actionable_records)}",
-        f"Known project warning count: {project_warning_total}",
+        f"Historical known project warning count: {project_warning_total}",
+        f"Latest-state known project warning count: {latest_project_warning_total}",
         "",
         "## QA Status",
         "",

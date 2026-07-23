@@ -39,6 +39,10 @@ one-off manual cleanup.
   for those paths, then regenerate the summary and confirm `P0 QA coverage` is
   clear before trusting the current repair queue. A logged file is only stale
   after the script's 60-second post-QA mtime grace window.
+- `Historical known project warning count` is cumulative and will increase when
+  a no-delta QA recheck repeats known project warnings. Use `Latest-state known
+  project warning count` with `Current actionable files` for the current risk
+  picture.
 - For the recurring `2026-06-21` elevator letters, reproduce historical
   regeneration checks in `/private/tmp` before opening a new OfficeCLI bug.
   Example:

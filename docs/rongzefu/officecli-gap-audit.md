@@ -70,6 +70,12 @@
 
 处理：`scripts/rzf-summarize-issues` 现在额外输出 `Stable Repeated File Checks`，把多次复检且验证状态、QA 状态、可操作问题数、项目警告数都未变化的文件单独列出来。
 
+### 历史项目样式告警总量会被重复复检抬高
+
+2026年7月23日补跑 A4 电梯作业指导书主文件和 `...完整版 2.docx` 时，两份文件最新状态均为 `pass-with-project-warnings`，且属于 no-delta 重复复检。旧摘要顶部只有 `Known project warning count`，这个数字会随重复 QA 继续累计，容易被误读成当前工作区新增了同等规模的风险。
+
+处理：`scripts/rzf-summarize-issues` 顶部现在同时输出 `Historical known project warning count` 和 `Latest-state known project warning count`。前者用于观察历史噪音和重复模式，后者才用于判断各文件最新状态下的项目样式告警规模。
+
 ### 历史失效件缺少“优先重生成”提示
 
 像 `关于定期函告融泽府项目电梯前期问题统计情况的函_20260621.docx` 这类旧批次文件，可能会稳定停留在 `fail-validation`，但当前生成器已经能够在隔离目录重建出可通过 `officecli validate` 的同名函件。若摘要仍把它列进 `Current actionable files`，自动化就容易先去怀疑 OfficeCLI 源码，而不是先执行重生成核验。
