@@ -15,13 +15,14 @@
 - 用户历次指出并补充的十二类文档编写风险已纳入 `docs/rongzefu/document-writing-correction-scope.md`；后续文档修订必须按该范围检查，不只修技术报错。
 - 摘要里的 `Actionable records` 代表历史日志中出现过的可处理记录总数，不等于当前仍待处理的文件数；判断现状要优先看 `Current actionable files`。
 - 摘要里的 `Historical known project warning count` 是历史累计信号，会随 no-delta 重复 QA 增长；判断当前项目样式告警规模要看 `Latest-state known project warning count`。
+- 摘要里的 `P1 OfficeCLI source install/regression` 表示历史日志仍来自旧活动二进制，但本分支源码已准备好相应修复；下一步是授权安装后用活动二进制回归，不要重复开同一个源码修复。
 - `Current Actionable Clusters` 会把当前待处理文件按最新失败信号聚合，先看这里能更快分清是“同一类问题扩散到多个文件”，还是“确实有多类新问题并行出现”。
 - `Current actionable files` 只保留最新状态下仍需真实修复的文件；已被识别为 `Historical Regeneration Candidates` 的稳定历史失效件不再混入这里。
 - 对持续 `fail-validation` 且多次复检无变化的历史文件，也要在摘要里单独标成 `Historical Regeneration Candidates`，优先提示按当前生成器或最新可编辑源重生成，而不是直接怀疑 OfficeCLI 源码。
   这里的“历史”要按文件本身是否已经陈旧判断，不能把昨天刚生成、今天第二次复检仍失败的文件直接移出当前待办。
   如果同路径存在同名 `.md`，摘要应直接带出该可编辑源路径，减少人工追溯。
 - 如果某个文件在“该路径最后一次 QA 记录”之后超过脚本 60 秒容差又被修改，摘要也要单独列到 `Files Modified Since Latest QA`；这类文件在补跑 `scripts/rzf-office-qa` 之前，不能把旧日志状态当成当前事实。补跑后必须重新运行 `scripts/rzf-summarize-issues --print`，确认 `P0 QA coverage` 不再提示该文件。
-- 如果 `validate` 报 `Required Types tag not found`，但包内实际存在 `[Content_Types].xml`，先按 OfficeCLI 解析边界处理，不要直接把它归为源文件已损坏。
+- 如果 `validate` 报 `Required Types tag not found`，但包内实际存在 `[Content_Types].xml`，先按 OfficeCLI 解析边界处理，不要直接把它归为源文件已损坏。本分支源码会在该错误出现时把 `<ns0:Types>` 这类 OPC manifest 根节点窄范围标准化后重试；在用户授权安装前，本机活动二进制仍可能继续记录旧信号。
 - 工作区里新生成但尚未写入 QA 日志的 Office 文件，也要通过 `scripts/rzf-summarize-issues` 显式标出，避免把“没检”误看成“没问题”。
 - 如果最新日志时间点之前几天内已经产出了不少 Office 文件，但它们从未进入 QA 日志，也要在摘要里的 `Recent Unlogged Backlog` 单独提示，避免把“卡在 QA 截止线前的积压”误看成“当前工作区很干净”。
 - `Recent Unlogged Office Files`、`Recent Unlogged Backlog` 和当前修复队列只看融泽府工作区真实交付物，不把仓库内技能样例 `.pptx`、`~$` Word 临时锁文件、`自动审核备份/` 里的 QA 备份副本、`.before_*`、`.pre_ooxml_repair` 或 `_pre_xmlfix` 修复前备份混进待办噪音里；若这类备份已入日志，摘要只保留总数提示，不把它计入 live 队列。
@@ -84,6 +85,7 @@ scripts/rzf-install-local
    同时关注“Recent Unlogged Office Files”和“Recent Unlogged Backlog”段落，补齐最新产物和 QA 截止线附近的未入库文件。
    若出现 `Files Modified Since Latest QA`，先对这些路径补跑 QA，再重新生成摘要确认 `P0 QA coverage` 清零，之后才决定它们应留在当前队列还是进入历史重生成判断；少于 60 秒的日志写入/文件关闭时间差按脚本容差处理，不单独触发 stale 队列。
    若 `Current actionable files` 为空但仍存在 `Historical Regeneration Candidates`，先按当前生成器或最新可编辑源重生成，不要直接开 OfficeCLI 源码修复。
+   若出现 `P1 OfficeCLI source install/regression`，说明源码修复已在分支中，下一步是取得安装授权并用活动二进制重跑对应样本。
 4. 判断问题归属：
    - 文件结构无效、解析失败、工具误报：改 OfficeCLI 源码或 QA 规则。
    - 函件格式、措辞、编号、落款、台账字段：改融泽府生成脚本。
@@ -96,7 +98,7 @@ scripts/rzf-install-local
 
 - `SKILL.md` 和 `skills/officecli/SKILL.md` 必须字节一致，否则仓库检查会失败。
 - Word 生成脚本要保留或规范化 `mc:Ignorable`，否则 `officecli validate` 会报结构问题。
-- 如果 `officecli validate` 报 `Required Types tag not found`，但包内实际存在 `[Content_Types].xml`，要优先按 OfficeCLI 解析问题排查，不要直接把锅甩给融泽府生成脚本。
+- 如果 `officecli validate` 报 `Required Types tag not found`，但包内实际存在 `[Content_Types].xml`，要优先按 OfficeCLI 解析问题排查，不要直接把锅甩给融泽府生成脚本；本分支源码已准备好对 `<ns0:Types>` manifest 根节点做失败后标准化重试。
 - 中文正式函件里，文件编号行、发文时间、公司落款、中文正文夹带楼栋户号和 Excel 文件名，会触发上游通用的格式提示。这些不一定是错误，要在融泽府 QA 规则里单独归类。
 - Word 页码域若仅被标记为 dirty/cached result（如 `{ PAGE }`），也先按项目样式噪音处理；这类提示通常只表示 Word 打开后会重算字段，不默认视为待修复缺陷。
 - Word 表格属性若出现 `w:tblBorders`/`w:shd` 顺序或 `w:shd` 缺少 `w:val` 的 schema 失败，先按融泽府生成器或模板 OOXML 结构问题处理。

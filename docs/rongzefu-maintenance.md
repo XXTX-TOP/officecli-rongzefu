@@ -71,7 +71,10 @@ one-off manual cleanup.
 - If `officecli validate` says `Required Types tag not found` but the OOXML
   package still contains `[Content_Types].xml`, route that sample as an
   `officecli-parse-bug` / `officecli-source` issue before blaming the editable
-  Rongzefu source.
+  Rongzefu source. The current fork source normalizes prefixed OPC manifest
+  roots such as `<ns0:Types>` only after that SDK failure and retries the open;
+  this is not active in `/Users/xiongshijie/.local/bin/officecli` until
+  installation is explicitly approved.
 - Rongzefu contract drafts can also contain stamp blocks, sign-date placeholders,
   and aligned signature lines with deliberate spacing; those should stay in the
   local QA profile unless they create a real delivery risk.

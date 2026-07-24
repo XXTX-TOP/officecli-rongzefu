@@ -70,6 +70,16 @@ public static class DocumentHandlerFactory
             StripDanglingPackageRels(filePath);
             return OpenHandler(filePath, ext, editable);
         }
+        catch (Exception ex) when (IsContentTypesRootException(ex) && TryNormalizeContentTypesRoot(filePath))
+        {
+            // Some XML writers serialize the OPC manifest as <ns0:Types>
+            // instead of the SDK/System.IO.Packaging-accepted default-namespace
+            // <Types xmlns="..."> form. The package is ZIP-valid and
+            // namespace-equivalent XML, but the SDK fails before validation with
+            // "Required Types tag not found". Normalize only that manifest root
+            // shape and retry the same open path.
+            return OpenHandler(filePath, ext, editable);
+        }
         catch (DocumentFormat.OpenXml.Packaging.OpenXmlPackageException ex)
         {
             throw new CliException($"Cannot open {Path.GetFileName(filePath)}: {ex.Message}", ex)
@@ -297,6 +307,84 @@ public static class DocumentHandlerFactory
                 return true;
         }
         return false;
+    }
+
+    private static bool IsContentTypesRootException(Exception ex)
+    {
+        for (var e = ex; e != null; e = e.InnerException)
+        {
+            if (e.Message.Contains("Required Types tag not found", StringComparison.OrdinalIgnoreCase))
+                return true;
+        }
+        return false;
+    }
+
+    private static bool TryNormalizeContentTypesRoot(string filePath)
+    {
+        const string manifestName = "[Content_Types].xml";
+        const string contentTypesNamespace = "http://schemas.openxmlformats.org/package/2006/content-types";
+
+        try
+        {
+            using var zip = ZipFile.Open(filePath, ZipArchiveMode.Update);
+            var entry = zip.Entries.FirstOrDefault(e =>
+                e.FullName.Equals(manifestName, StringComparison.OrdinalIgnoreCase));
+            if (entry == null) return false;
+
+            string content;
+            using (var reader = new StreamReader(entry.Open(), Encoding.UTF8))
+                content = reader.ReadToEnd();
+
+            System.Xml.Linq.XDocument xdoc;
+            try
+            {
+                xdoc = System.Xml.Linq.XDocument.Parse(content, System.Xml.Linq.LoadOptions.PreserveWhitespace);
+            }
+            catch
+            {
+                return false;
+            }
+
+            var ct = (System.Xml.Linq.XNamespace)contentTypesNamespace;
+            var root = xdoc.Root;
+            if (root == null || root.Name != ct + "Types") return false;
+
+            var hasDefaultContentTypesNamespace = root.Attributes().Any(attr =>
+                attr.IsNamespaceDeclaration
+                && attr.Name.NamespaceName.Length == 0
+                && attr.Name.LocalName == "xmlns"
+                && attr.Value == contentTypesNamespace);
+            if (hasDefaultContentTypesNamespace) return false;
+
+            foreach (var element in root.DescendantsAndSelf())
+            {
+                if (element.Name.Namespace == ct)
+                    element.Name = ct + element.Name.LocalName;
+            }
+
+            foreach (var attr in root.Attributes()
+                .Where(attr =>
+                    attr.IsNamespaceDeclaration
+                    && (attr.Value == contentTypesNamespace
+                        || (attr.Name.NamespaceName.Length == 0 && attr.Name.LocalName == "xmlns")))
+                .ToList())
+            {
+                attr.Remove();
+            }
+            root.Add(new System.Xml.Linq.XAttribute("xmlns", contentTypesNamespace));
+
+            entry.Delete();
+            var newEntry = zip.CreateEntry(manifestName, CompressionLevel.Optimal);
+            using var writer = new StreamWriter(newEntry.Open(), new UTF8Encoding(false));
+            writer.Write(xdoc.Declaration != null
+                ? xdoc.Declaration + xdoc.ToString(System.Xml.Linq.SaveOptions.DisableFormatting)
+                : xdoc.ToString(System.Xml.Linq.SaveOptions.DisableFormatting));
+            return true;
+        }
+        catch
+        {
+            return false;
+        }
     }
 
     /// <summary>

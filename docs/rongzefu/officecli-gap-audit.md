@@ -99,7 +99,7 @@
 
 2026年7月4日复检 3 份垃圾桶点位函件时，`officecli validate` 继续报 `Required Types tag not found`，但 ZIP 包内实际存在 `[Content_Types].xml`。这说明至少这组样本不能简单归类为“源文件丢件损坏”，而应优先视作 OfficeCLI 对某类 OOXML 根节点写法的解析边界。
 
-处理：`scripts/rzf-office-qa` 现在会把这类信号单独标记为 `officecli-parse-bug` / `officecli-source`；`scripts/rzf-summarize-issues` 也会在摘要里显示该分类，避免维护时先去改融泽府可编辑源。
+处理：`scripts/rzf-office-qa` 现在会把这类信号单独标记为 `officecli-parse-bug` / `officecli-source`；`scripts/rzf-summarize-issues` 也会在摘要里显示该分类，避免维护时先去改融泽府可编辑源。2026年7月24日源码侧补充失败后重试逻辑：当 SDK 报该错误且包内 manifest 是 `<ns0:Types>` 这类命名空间等价写法时，仅标准化 `[Content_Types].xml` 根节点再重开文件。
 
 ### 历史可处理记录容易被误读成当前待办
 
@@ -117,7 +117,7 @@
 
 2026年7月3日那 3 份垃圾桶点位函件变体在 `officecli validate` 下都报了 `Required Types tag not found`。但实际解包后，这 3 份文件都存在 `[Content_Types].xml`，而且根元素就是 `Types`。如果仍统一记成 `source-or-generator`，自动化会把更像 OfficeCLI 包根解析问题的信号错记成生成器坏件。
 
-处理：`scripts/rzf-office-qa` 现在会在 `Required Types tag not found` 且包内确有 `[Content_Types].xml` 时，把 `validate_analysis.kind` 标成 `officecli-parse-bug`、`fix_layer` 标成 `officecli-source`；`scripts/rzf-summarize-issues` 会优先读取这层分析，后续维护可以先按 OfficeCLI 源码/解析链路复核。
+处理：`scripts/rzf-office-qa` 现在会在 `Required Types tag not found` 且包内确有 `[Content_Types].xml` 时，把 `validate_analysis.kind` 标成 `officecli-parse-bug`、`fix_layer` 标成 `officecli-source`；`scripts/rzf-summarize-issues` 会优先读取这层分析，后续维护可以先按 OfficeCLI 源码/解析链路复核。本分支源码已补上 `<ns0:Types>` manifest 根节点的窄范围标准化重试；如果本机活动二进制尚未安装，历史 QA 日志仍会保留旧失败记录作为安装前证据。
 
 ### 新文件未进入 QA 日志时不够明显
 
@@ -207,7 +207,7 @@ Codex 或自动化运行时不一定读取用户 shell 配置，直接调用 `of
 - 保持 `Document Writing Correction Scope` 可见，把用户指出并补充的十二类文档写作质量问题纳入后续修复。
 - 保持未入日志的新 Office 文件可见，避免“未检查”被误读成“无新增问题”。
 - 保持 QA 截止线附近的未入日志积压可见，避免“不是最新文件”被误读成“无需补 QA”。
-- 将重复出现的 Word 结构问题优先转成 OfficeCLI 校验或生成器修复。
+- 将重复出现的 Word 结构问题优先转成 OfficeCLI 校验或生成器修复；`Required Types tag not found` / `<ns0:Types>` manifest 样本已有源码修复，下一步是授权安装后用活动二进制回归。
 - 为 Excel 照片水印、整改台账、PPT 汇报分别积累最小真实样例。
 - 把 README、维护文档、脚本行为保持同步，避免工具已变但说明没变。
 - 在得到明确授权后，用本分支构建结果替换本机 `officecli`，再用真实 Office 文件回归验证。

@@ -79,6 +79,13 @@ DOCUMENT_WRITING_CORRECTION_SCOPE = [
         "Before delivery, answer document type, audience, facts, basis, responsibility, actions, evidence, closure, risk, and version-control checks.",
     ),
 ]
+SOURCE_FIXES_PENDING_INSTALL = [
+    (
+        "Required Types tag not found",
+        "`Required Types tag not found` / prefixed `[Content_Types].xml` manifest root",
+        "Source now normalizes the manifest root after the SDK failure; install the fork and rerun QA before opening another source fix.",
+    ),
+]
 
 ACTIONABLE_CONTENT_PATTERNS = [
     "{{",
@@ -312,6 +319,23 @@ def primary_actionable_analysis(record: dict) -> dict:
         }
 
     return validation
+
+
+def source_fixes_pending_install(records: list[dict]) -> list[tuple[str, int, str]]:
+    """Return known source-fixed issue classes still present in active-binary logs."""
+
+    counts: Counter[tuple[str, str]] = Counter()
+    for record in records:
+        validation = validate_analysis(record)
+        if validation.get("fix_layer") != "officecli-source":
+            continue
+        haystack = f"{validation.get('first_line', '')}\n{validation.get('reason', '')}"
+        for needle, label, next_step in SOURCE_FIXES_PENDING_INSTALL:
+            if needle in haystack:
+                counts[(label, next_step)] += 1
+                break
+
+    return [(label, count, next_step) for (label, next_step), count in counts.most_common()]
 
 
 def extract_issue_counts(output: str) -> dict[str, int]:
@@ -670,13 +694,22 @@ def improvement_plan_lines(
         )
 
     officecli_source_count = int(by_fix_layer.get("officecli-source", 0) or 0)
-    if officecli_source_count:
+    pending_source_fixes = source_fixes_pending_install(records)
+    pending_source_fix_count = sum(count for _, count, _ in pending_source_fixes)
+    unresolved_officecli_source_count = max(0, officecli_source_count - pending_source_fix_count)
+    if unresolved_officecli_source_count:
         lines.append(
-            f"- P1 OfficeCLI source: {officecli_source_count} issue signal(s) point to OfficeCLI parser/source work."
+            f"- P1 OfficeCLI source: {unresolved_officecli_source_count} issue signal(s) point to new OfficeCLI parser/source work."
         )
         lines.append(
             "  - Minimize one real sample, reproduce the failure, then patch the source or parser boundary."
         )
+    if pending_source_fixes:
+        lines.append(
+            f"- P1 OfficeCLI source install/regression: {pending_source_fix_count} historical signal(s) match source fixes already prepared in this branch."
+        )
+        for label, count, next_step in pending_source_fixes:
+            lines.append(f"  - {count}x {label}: {next_step}")
 
     schema_count = int(by_issue_kind.get("validation-schema", 0) or 0) + int(by_issue_kind.get("schema", 0) or 0)
     if schema_count:
@@ -756,9 +789,13 @@ def improvement_plan_lines(
         lines.append(
             "- Keep fresh repeated validation failures in `Current Actionable Files`; they are too new to route as historical regeneration."
         )
-    if officecli_source_count:
+    if unresolved_officecli_source_count:
         lines.append(
             "- Add or update an OfficeCLI parser/source regression once the smallest failing sample is identified."
+        )
+    if pending_source_fixes:
+        lines.append(
+            "- After explicit installation approval, rerun the matched files with `/Users/xiongshijie/.local/bin/officecli` to close active-binary logs."
         )
     if generator_count or schema_count:
         lines.append(

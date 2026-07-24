@@ -29,6 +29,9 @@ OfficeCLI toolchain.
 - Treat `Historical known project warning count` as cumulative recurrence
   volume that grows with no-delta rechecks; use `Latest-state known project
   warning count` for the current project-warning scale.
+- Treat `P1 OfficeCLI source install/regression` as a pending local-install
+  handoff: the source fix exists in this fork, but active-binary QA should be
+  rerun only after explicit installation approval.
 - Read `Current Actionable Clusters` before diving into individual files so
   same-signal schema failures do not get misread as several unrelated defects.
 - Treat `Current Actionable Files` as the post-filter queue of files that still
@@ -53,7 +56,10 @@ OfficeCLI toolchain.
   it leaves `Current Actionable Files`.
 - If `validate` says `Required Types tag not found` but the package still
   contains `[Content_Types].xml`, route it as an OfficeCLI parser/source issue
-  before blaming the Rongzefu editable source.
+  before blaming the Rongzefu editable source. The fork source now retries after
+  normalizing a prefixed OPC manifest root such as `<ns0:Types>`; until the
+  user approves local installation, QA logs from the active binary may still
+  show the old signal.
 - Treat dirty Word page fields such as `{ PAGE }` with cached-result warnings as
   project style warnings first; they usually indicate a Word re-render on open,
   not a delivery defect by default.
