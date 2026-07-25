@@ -2828,8 +2828,33 @@ public partial class ExcelHandler
             switch (key.ToLowerInvariant())
             {
                 case "height" or "rowheight":
-                    row.Height = ParseRowHeightPoints(value);
-                    row.CustomHeight = true;
+                    if (IsAutoRowHeightValue(value))
+                    {
+                        ClearRowCustomHeight(row);
+                    }
+                    else
+                    {
+                        row.Height = ParseRowHeightPoints(value);
+                        row.CustomHeight = true;
+                    }
+                    break;
+                case "customheight":
+                    if (ParseHelpers.IsTruthy(value))
+                    {
+                        if (!properties.ContainsKey("height")
+                            && !properties.ContainsKey("rowheight")
+                            && row.Height?.Value == null)
+                            throw new ArgumentException("customHeight=true requires an explicit row height. Use height=24pt, or use customHeight=false / height=auto to clear fixed height.");
+                        row.CustomHeight = true;
+                    }
+                    else
+                    {
+                        ClearRowCustomHeight(row);
+                    }
+                    break;
+                case "autofit" or "autoheight":
+                    if (ParseHelpers.IsTruthy(value))
+                        ClearRowCustomHeight(row);
                     break;
                 case "hidden":
                     row.Hidden = value.Equals("true", StringComparison.OrdinalIgnoreCase)
@@ -2857,6 +2882,18 @@ public partial class ExcelHandler
 
         SaveWorksheet(worksheet);
         return unsupported;
+    }
+
+    private static bool IsAutoRowHeightValue(string? value)
+    {
+        if (value == null) return false;
+        return value.Trim().ToLowerInvariant() is "" or "auto" or "autofit" or "auto-fit" or "fit" or "default";
+    }
+
+    private static void ClearRowCustomHeight(Row row)
+    {
+        row.Height = null;
+        row.CustomHeight = null;
     }
 
     // ==================== AutoFilter Set ====================

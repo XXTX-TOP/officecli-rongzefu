@@ -178,7 +178,14 @@ def is_excel_text_overflow_layout_issue(title: str, details: str) -> bool:
         "text overflow" in lowered
         and (
             ("merged" in lowered and "suggest.rowheight=" in lowered)
-            or ("clear customheight" in lowered and "auto-fit" in lowered)
+            or (
+                "auto-fit" in lowered
+                and (
+                    "clear customheight" in lowered
+                    or "customheight=false" in lowered
+                    or "height=auto" in lowered
+                )
+            )
         )
     )
 

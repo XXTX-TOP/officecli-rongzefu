@@ -143,6 +143,8 @@ public partial class ExcelHandler
             // (Query.cs:433/1367 mirror). Stored value is already points.
             if (row.Height?.Value != null)
                 rowNode.Format["height"] = $"{row.Height.Value.ToString(System.Globalization.CultureInfo.InvariantCulture)}pt";
+            if (row.CustomHeight?.Value == true)
+                rowNode.Format["customHeight"] = true;
             if (row.Hidden?.Value == true)
                 rowNode.Format["hidden"] = true;
 

@@ -307,6 +307,18 @@ officecli set data.xlsx '/Sheet1/A1:D100' --prop sort="A asc" --prop sortHeader=
 
 Format: `COL DIR[, COL DIR ...]`. Rejects ranges with merged cells or formulas. Sidecar metadata (hyperlinks, comments, conditional formatting, drawings) follows rows automatically.
 
+### Row Auto Height (xlsx)
+
+Clear fixed row height when `view issues` reports wrapped text overflow on a non-merged row:
+
+```bash
+officecli set data.xlsx '/Sheet1/row[12]' --prop customHeight=false
+officecli set data.xlsx '/Sheet1/row[12]' --prop height=auto
+officecli set data.xlsx '/Sheet1/row[12]' --prop autoFit=true
+```
+
+This removes `Row @ht/@customHeight` so Excel/WPS can auto-fit the row on open. For merged rows, use the reported `suggest.rowHeight` instead because spreadsheet apps do not reliably auto-fit merged-cell rows.
+
 ### Text-anchored insert (`--after find:X` / `--before find:X`)
 
 Locate an insertion point by text match within a paragraph. Inline types (run, picture, hyperlink) insert within the paragraph; block types (table, paragraph) auto-split it. PPT only supports inline.

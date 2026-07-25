@@ -64,10 +64,13 @@ one-off manual cleanup.
   missing `w:shd/@w:val` should route to the Rongzefu generator/template layer
   first because they indicate invalid OOXML table property ordering or
   incomplete shading attributes.
-- Excel `text overflow` findings with `suggest.rowHeight` or
-  `clear customHeight` auto-fit suggestions are real layout defects for
-  generated workbooks; classify them as generator/layout work rather than
-  human-review content decisions.
+- Excel `text overflow` findings with `suggest.rowHeight`,
+  `customHeight=false`, or `height=auto` auto-fit suggestions are real layout
+  defects for generated workbooks; classify them as generator/layout work
+  rather than human-review content decisions. For fixed-height, non-merged
+  rows, OfficeCLI can clear the explicit height with
+  `officecli set <file> '/Sheet/row[N]' --prop customHeight=false` or
+  `--prop height=auto`.
 - If `officecli validate` says `Required Types tag not found` but the OOXML
   package still contains `[Content_Types].xml`, route that sample as an
   `officecli-parse-bug` / `officecli-source` issue before blaming the editable

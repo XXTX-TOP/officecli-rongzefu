@@ -13,7 +13,7 @@
   "paths": {
     "positional": ["/SheetName/row[N]"]
   },
-  "note": "Row index N is 1-based. Add/Set asymmetry: all formatting props are currently Set-only. Insert/move/clone at an occupied slot shifts every row at or past the slot down by one, and every range-bearing structure on the sheet (mergeCells, CF/DV sqref, autoFilter, hyperlink/table refs, named ranges, formula cell-refs) follows the displacement. 'add --from /SheetName/row[K]' with --before/--after clones cells + single-row mergeCells; relative formula refs are delta-shifted to the new anchor (Excel 'Insert Copied Cells' parity).",
+  "note": "Row index N is 1-based. Insert/move/clone at an occupied slot shifts every row at or past the slot down by one, and every range-bearing structure on the sheet (mergeCells, CF/DV sqref, autoFilter, hyperlink/table refs, named ranges, formula cell-refs) follows the displacement. 'add --from /SheetName/row[K]' with --before/--after clones cells + single-row mergeCells; relative formula refs are delta-shifted to the new anchor (Excel 'Insert Copied Cells' parity).",
   "examples": [
     {
       "title": "Filter rows by column name (resolves against a ListObject or a detected header-row table)",
@@ -47,9 +47,9 @@
     },
     "height": {
       "type": "length",
-      "description": "row height in points.",
+      "description": "row height in points. Use `auto`, `autoFit`, `fit`, `default`, or an empty value to clear explicit row height and let Excel auto-fit on open.",
       "add": true, "set": true, "get": true,
-      "examples": ["--prop height=24"],
+      "examples": ["--prop height=24", "--prop height=24pt", "--prop height=auto"],
       "readback": "numeric points (raw double as stored)",
       "enforcement": "strict"
     },
@@ -85,6 +85,22 @@
       "readback": "not surfaced by Get",
       "enforcement": "report"
     },
-    "customHeight": { "type":"bool", "add":false, "set":false, "get":true, "description":"true when the row carries an explicit height (Row @customHeight). Get-only flag.", "readback":"true when row has a custom height", "enforcement":"report" }
+    "customHeight": {
+      "type":"bool",
+      "description":"true when the row carries an explicit height (Row @customHeight). Set false to remove Row @ht/@customHeight and allow Excel to auto-fit wrapped text on open; set true only with an explicit height.",
+      "add":true, "set":true, "get":true,
+      "examples":["--prop customHeight=false", "--prop height=24pt --prop customHeight=true"],
+      "readback":"true when row has a custom height",
+      "enforcement":"strict"
+    },
+    "autoFit": {
+      "type":"bool",
+      "description":"Set true to clear Row @ht/@customHeight so Excel can auto-fit row height on open. Alias: autoHeight.",
+      "aliases":["autoHeight"],
+      "add":true, "set":true, "get":false,
+      "examples":["--prop autoFit=true"],
+      "readback":"n/a (clears fixed height)",
+      "enforcement":"strict"
+    }
   }
 }

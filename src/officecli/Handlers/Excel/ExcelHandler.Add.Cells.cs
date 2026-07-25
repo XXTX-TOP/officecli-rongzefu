@@ -204,11 +204,36 @@ public partial class ExcelHandler
         var newRow = new Row { RowIndex = (uint)rowIdx };
 
         // CONSISTENCY(add-set-symmetry): accept height/hidden at creation
-        // time, mirroring SetRow semantics (ExcelHandler.Set.cs L3157-3164).
+        // time, mirroring SetRow semantics.
         if (properties.TryGetValue("height", out var addRowHeight) && !string.IsNullOrWhiteSpace(addRowHeight))
         {
-            newRow.Height = ParseRowHeightPoints(addRowHeight);
-            newRow.CustomHeight = true;
+            if (!IsAutoRowHeightValue(addRowHeight))
+            {
+                newRow.Height = ParseRowHeightPoints(addRowHeight);
+                newRow.CustomHeight = true;
+            }
+        }
+        if (properties.TryGetValue("customHeight", out var addRowCustomHeight)
+            || properties.TryGetValue("customheight", out addRowCustomHeight))
+        {
+            if (ParseHelpers.IsTruthy(addRowCustomHeight))
+            {
+                if (newRow.Height?.Value == null)
+                    throw new ArgumentException("customHeight=true requires an explicit row height. Use height=24pt, or omit customHeight for automatic row height.");
+                newRow.CustomHeight = true;
+            }
+            else
+            {
+                ClearRowCustomHeight(newRow);
+            }
+        }
+        if ((properties.TryGetValue("autoFit", out var addRowAutoFit)
+                || properties.TryGetValue("autofit", out addRowAutoFit)
+                || properties.TryGetValue("autoHeight", out addRowAutoFit)
+                || properties.TryGetValue("autoheight", out addRowAutoFit))
+            && ParseHelpers.IsTruthy(addRowAutoFit))
+        {
+            ClearRowCustomHeight(newRow);
         }
         if (properties.TryGetValue("hidden", out var addRowHidden))
         {

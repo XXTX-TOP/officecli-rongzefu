@@ -185,7 +185,7 @@ public partial class ExcelHandler
         }
         else
         {
-            suggest = "suggest: clear customHeight to let Excel auto-fit";
+            suggest = "suggest: set row customHeight=false (or height=auto) to let Excel auto-fit";
         }
         return $"text overflow{mergeNote}: {totalLines} lines at {fontSizePt:F1}pt need {needed:F0}pt, usable {usableHeight:F0}pt. {suggest}";
     }
