@@ -418,10 +418,32 @@ def is_excel_text_overflow_layout_issue(title: str, details: str) -> bool:
                     "clear customheight" in lowered
                     or "customheight=false" in lowered
                     or "height=auto" in lowered
+                    or "autofit=true" in lowered
                 )
             )
         )
     )
+
+
+def canonical_issue_title(title: str, details: str) -> str:
+    """Normalize old log wording when the current repair command is clearer."""
+
+    lowered = f"{title}\n{details}".lower()
+    if (
+        is_excel_text_overflow_layout_issue(title, details)
+        and "auto-fit" in lowered
+        and (
+            "clear customheight" in lowered
+            or "customheight=false" in lowered
+            or "height=auto" in lowered
+            or "autofit=true" in lowered
+        )
+    ):
+        return (
+            "text overflow on fixed-height Excel row; suggest: set row "
+            "customHeight=false, height=auto, or autoFit=true"
+        )
+    return title.strip()
 
 
 def classify_issue_block(issue: dict[str, str]) -> dict[str, object]:
@@ -563,7 +585,10 @@ def qa_status(record: dict, analysis: dict) -> str:
 def issue_pattern_key(issue: dict) -> tuple[str, str, str, str]:
     return (
         str(issue.get("kind", "unknown")),
-        str(issue.get("title", "unknown")).strip(),
+        canonical_issue_title(
+            str(issue.get("title", "unknown")),
+            str(issue.get("details", "")),
+        ),
         str(issue.get("fix_layer", "unknown")).strip(),
         str(issue.get("reason", "")).strip(),
     )

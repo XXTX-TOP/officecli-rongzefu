@@ -38,7 +38,7 @@
 
 2026年7月7日补跑 `融泽府毛坯装修分工表_20260706.xlsx` 时，`officecli view issues` 发现 H12:J12、H13:J13 合并单元格行高不足，并给出 `suggest.rowHeight`。这类问题会影响交付表格可读性，不能像正式函件的文件编号、落款空格一样归为项目样式噪音。
 
-处理：融泽府 QA 分类器已把 `text overflow` 且带 `suggest.rowHeight`、`customHeight=false` 或 `height=auto` 自动适配建议的问题归为 `format-review` / `rongzefu-generator`，提示后续生成分工表、台账或照片表时设置足够行高或放开行高自动适配。2026年7月25日源码侧新增 `xlsx row` 自动行高入口：`officecli set <file> '/Sheet/row[N]' --prop customHeight=false`、`--prop height=auto` 或 `--prop autoFit=true` 会清除 `Row @ht/@customHeight`，让 Excel/WPS 打开时重新按内容适配非合并单元格行高。
+处理：融泽府 QA 分类器已把 `text overflow` 且带 `suggest.rowHeight`、`customHeight=false`、`height=auto` 或 `autoFit=true` 自动适配建议的问题归为 `format-review` / `rongzefu-generator`，提示后续生成分工表、台账或照片表时设置足够行高或放开行高自动适配。2026年7月25日源码侧新增 `xlsx row` 自动行高入口：`officecli set <file> '/Sheet/row[N]' --prop customHeight=false`、`--prop height=auto` 或 `--prop autoFit=true` 会清除 `Row @ht/@customHeight`，让 Excel/WPS 打开时重新按内容适配非合并单元格行高。摘要展示层会把旧日志里的 `clear customHeight` 口径归并到当前可执行命令，但不改写 `.officecli-rzf/issues.jsonl` 原始记录。
 
 ### 当前失败簇曾优先显示验证通过结论
 

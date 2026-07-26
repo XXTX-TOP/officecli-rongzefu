@@ -67,11 +67,11 @@ OfficeCLI toolchain.
   or missing `w:shd/@w:val` as generator/template OOXML defects before opening
   an OfficeCLI parser task.
 - Treat Excel `text overflow` findings with `suggest.rowHeight`,
-  `customHeight=false`, or `height=auto` auto-fit suggestions as real layout
+  `customHeight=false`, `height=auto`, or `autoFit=true` auto-fit suggestions as real layout
   work for the Rongzefu generator or workbook row heights, not as Chinese
   formal-document style noise. For non-merged rows with a fixed height, use
   `officecli set <file> '/Sheet/row[N]' --prop customHeight=false` or
-  `--prop height=auto` to clear the explicit row height.
+  `--prop height=auto` or `--prop autoFit=true` to clear the explicit row height.
 - The Rongzefu helper scripts resolve their default log and summary paths from
   the repository itself, so they can be called from the workspace root without
   silently creating a second `.officecli-rzf/`.
