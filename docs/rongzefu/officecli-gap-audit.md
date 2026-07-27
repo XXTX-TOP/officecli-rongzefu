@@ -149,6 +149,12 @@
 
 处理：摘要空列表和 P0 文案改为明确说明 60 秒容差；README、维护说明、文件政策和技能文档同步该口径。
 
+### `mc:Ignorable` 未声明前缀不应停留在泛化分流
+
+2026年7月28日复检 `融泽府项目_电梯使用安全管理及维保监督作业指导书_A4附件表单完整版.docx` 时，`officecli validate` 报 `word/settings.xml` 中 `mc:Ignorable` 引用了未声明的 `w14`、`w15`、`w16*` 等兼容前缀。这类错误表示文档设置部件的 OOXML 命名空间声明与 ignorable 前缀列表不一致，不是中文项目样式噪音，也不能默认归为 OfficeCLI 解析 bug。
+
+处理：`scripts/rzf-office-qa` 和 `scripts/rzf-summarize-issues` 现在会把该模式归入 `validation-schema` / `rongzefu-generator`，提示在生成器或修复副本中补齐 settings 命名空间声明，或移除未使用的 ignorable 前缀。
+
 ### 仓库内技能样例会污染未入库文件扫描
 
 仓库 `skills/` 下保留了不少参考 `.pptx` 样例，它们不是融泽府当前交付物。如果把仓库目录整体算进“未入库 Office 文件”，摘要会混入大量和真实工作无关的噪音。

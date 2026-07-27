@@ -66,6 +66,10 @@ OfficeCLI toolchain.
 - Treat Word table-property schema failures involving `w:tblBorders`, `w:shd`,
   or missing `w:shd/@w:val` as generator/template OOXML defects before opening
   an OfficeCLI parser task.
+- Treat Word `settings.xml` `mc:Ignorable` failures that reference undeclared
+  compatibility prefixes such as `w14`, `w15`, or `w16*` as generator/repair
+  OOXML defects: normalize the namespace declarations or remove stale ignorable
+  prefixes before opening an OfficeCLI parser task.
 - Treat Excel `text overflow` findings with `suggest.rowHeight`,
   `customHeight=false`, `height=auto`, or `autoFit=true` auto-fit suggestions as real layout
   work for the Rongzefu generator or workbook row heights, not as Chinese

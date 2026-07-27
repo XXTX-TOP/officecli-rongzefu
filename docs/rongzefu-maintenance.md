@@ -124,6 +124,10 @@ one-off manual cleanup.
   `.before_*` snapshots, `.pre_ooxml_repair` snapshots, and `_pre_xmlfix`
   repair-before-change files, so current counts stay focused on real
   deliverables while historical log evidence remains preserved.
+- Word `settings.xml` `mc:Ignorable` errors with undeclared compatibility
+  prefixes are routed to the Rongzefu generator/repair layer. Normalize the
+  settings namespace declarations, or remove stale ignorable prefixes, before
+  opening an OfficeCLI parser task.
 - `scripts/rzf-install-local` builds this fork and installs it as the local
   `officecli` when the .NET SDK is available.
 

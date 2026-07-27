@@ -296,6 +296,15 @@ def is_word_table_property_schema_failure(output: str) -> bool:
     return has_table_property_order_error or has_invalid_shading
 
 
+def is_word_mc_ignorable_prefix_failure(output: str) -> bool:
+    lowered = output.lower()
+    return (
+        "the ignorable attribute is invalid" in lowered
+        and "contains an invalid prefix that is not defined" in lowered
+        and "part: /word/settings.xml" in lowered
+    )
+
+
 def analyze_validate_output(path: Path, exit_code: int, output: str) -> dict[str, object]:
     if exit_code == 0:
         return {
@@ -321,6 +330,15 @@ def analyze_validate_output(path: Path, exit_code: int, output: str) -> dict[str
             "fix_layer": "rongzefu-generator",
             "actionable": True,
             "reason": "Word table properties are schema-invalid; normalize tblPr/tcPr order and w:shd val in the generator",
+            "first_line": first_line,
+        }
+
+    if is_word_mc_ignorable_prefix_failure(output):
+        return {
+            "kind": "validation-schema",
+            "fix_layer": "rongzefu-generator",
+            "actionable": True,
+            "reason": "Word settings mc:Ignorable references undeclared compatibility prefixes; normalize settings namespace declarations or remove stale mc prefixes in the generator or repair copy",
             "first_line": first_line,
         }
 
