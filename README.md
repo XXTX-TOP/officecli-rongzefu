@@ -25,7 +25,7 @@
 - 如果 `validate` 报 `Required Types tag not found`，但包内实际存在 `[Content_Types].xml`，先按 OfficeCLI 解析边界处理，不要直接把它归为源文件已损坏。本分支源码会在该错误出现时把 `<ns0:Types>` 这类 OPC manifest 根节点窄范围标准化后重试；在用户授权安装前，本机活动二进制仍可能继续记录旧信号。
 - 工作区里新生成但尚未写入 QA 日志的 Office 文件，也要通过 `scripts/rzf-summarize-issues` 显式标出，避免把“没检”误看成“没问题”。
 - 如果最新日志时间点之前几天内已经产出了不少 Office 文件，但它们从未进入 QA 日志，也要在摘要里的 `Recent Unlogged Backlog` 单独提示，避免把“卡在 QA 截止线前的积压”误看成“当前工作区很干净”。
-- `Recent Unlogged Office Files`、`Recent Unlogged Backlog` 和当前修复队列只看融泽府工作区真实交付物，不把仓库内技能样例 `.pptx`、`~$` Word 临时锁文件、`自动审核备份/` 里的 QA 备份副本、`.before_*`、`.pre_ooxml_repair` 或 `_pre_xmlfix` 修复前备份混进待办噪音里；若这类备份已入日志，摘要只保留总数提示，不把它计入 live 队列。
+- `Recent Unlogged Office Files`、`Recent Unlogged Backlog` 和当前修复队列只看融泽府工作区真实交付物，不把仓库内技能样例 `.pptx`、`~$` Word 临时锁文件、`自动审核备份/` 里的 QA 备份副本、`.before_*`、`.pre_ooxml_repair`、`_pre_xmlfix` 修复前备份，或 `tmp[a-z0-9_]{6,}` 这类临时解包目录混进待办噪音里；若这类备份已入日志，摘要只保留总数提示，不把它计入 live 队列。
 - 本地 `officecli` 可执行文件要来自这个分支，但替换 `~/.local/bin/officecli` 前必须得到明确授权。
 - GitHub 仓库和本地工具链要一起迭代，不能只停留在临时文件。
 
@@ -98,7 +98,7 @@ scripts/rzf-install-local
 
 - `SKILL.md` 和 `skills/officecli/SKILL.md` 必须字节一致，否则仓库检查会失败。
 - Word 生成脚本要保留或规范化 `mc:Ignorable`，否则 `officecli validate` 会报结构问题。
-- Word `settings.xml` 里的 `mc:Ignorable` 若引用了未声明的 `w14`/`w15`/`w16*` 等兼容前缀，应按生成器或修复副本的 OOXML 规范化问题处理：补齐命名空间声明，或移除不再使用的 ignorable 前缀，不归为 OfficeCLI 解析 bug。
+- Word `settings.xml` 里的 `mc:Ignorable` 若引用了未声明的 `w14`/`w15`/`w16*` 等兼容前缀，或 `w:zoom` 等设置子节点顺序触发 schema 失败，应按生成器或修复副本的 OOXML 规范化问题处理：补齐命名空间声明、移除不再使用的 ignorable 前缀，或按 schema 调整 settings 子节点顺序，不归为 OfficeCLI 解析 bug。
 - 如果 `officecli validate` 报 `Required Types tag not found`，但包内实际存在 `[Content_Types].xml`，要优先按 OfficeCLI 解析问题排查，不要直接把锅甩给融泽府生成脚本；本分支源码已准备好对 `<ns0:Types>` manifest 根节点做失败后标准化重试。
 - 中文正式函件里，文件编号行、发文时间、公司落款、中文正文夹带楼栋户号和 Excel 文件名，会触发上游通用的格式提示。这些不一定是错误，要在融泽府 QA 规则里单独归类。
 - Word 页码域若仅被标记为 dirty/cached result（如 `{ PAGE }`），也先按项目样式噪音处理；这类提示通常只表示 Word 打开后会重算字段，不默认视为待修复缺陷。

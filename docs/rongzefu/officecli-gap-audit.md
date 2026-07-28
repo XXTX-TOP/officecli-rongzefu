@@ -149,17 +149,23 @@
 
 处理：摘要空列表和 P0 文案改为明确说明 60 秒容差；README、维护说明、文件政策和技能文档同步该口径。
 
-### `mc:Ignorable` 未声明前缀不应停留在泛化分流
+### Word settings.xml schema 失败不应停留在泛化分流
 
-2026年7月28日复检 `融泽府项目_电梯使用安全管理及维保监督作业指导书_A4附件表单完整版.docx` 时，`officecli validate` 报 `word/settings.xml` 中 `mc:Ignorable` 引用了未声明的 `w14`、`w15`、`w16*` 等兼容前缀。这类错误表示文档设置部件的 OOXML 命名空间声明与 ignorable 前缀列表不一致，不是中文项目样式噪音，也不能默认归为 OfficeCLI 解析 bug。
+2026年7月28日复检 `融泽府项目_电梯使用安全管理及维保监督作业指导书_A4附件表单完整版.docx` 时，`officecli validate` 对 `word/settings.xml` 一度报压缩读取异常，随后稳定到 settings schema 问题：`mc:Ignorable` 引用了未声明的 `w14`、`w15`、`w16*` 等兼容前缀，或 `w:zoom` 设置子节点顺序不符合 schema。这类错误表示文档设置部件需要 OOXML 规范化，不是中文项目样式噪音，也不能默认归为 OfficeCLI 解析 bug。
 
-处理：`scripts/rzf-office-qa` 和 `scripts/rzf-summarize-issues` 现在会把该模式归入 `validation-schema` / `rongzefu-generator`，提示在生成器或修复副本中补齐 settings 命名空间声明，或移除未使用的 ignorable 前缀。
+处理：`scripts/rzf-office-qa` 和 `scripts/rzf-summarize-issues` 现在会把无效 `mc:Ignorable` 前缀、未声明前缀和 `w:zoom` 设置顺序错误归入 `validation-schema` / `rongzefu-generator`，提示在生成器或修复副本中补齐 settings 命名空间声明、移除未使用的 ignorable 前缀，或按 schema 调整 settings 子节点顺序。
 
 ### 仓库内技能样例会污染未入库文件扫描
 
 仓库 `skills/` 下保留了不少参考 `.pptx` 样例，它们不是融泽府当前交付物。如果把仓库目录整体算进“未入库 Office 文件”，摘要会混入大量和真实工作无关的噪音。
 
 处理：`scripts/rzf-summarize-issues` 现在在未入库文件扫描和 live summary 队列中排除仓库自身路径，并忽略 `~$` Word 临时锁文件、`自动审核备份/` 里的 QA 备份副本、`.before_*` 快照、`.pre_ooxml_repair` 和 `_pre_xmlfix` 修复前备份，只保留融泽府工作区里的真实 Office 产物；若备份样本已写入 JSONL，摘要仅保留排除数量提示，不把它继续抬入 `Current Actionable Files`。
+
+### 临时解包目录会污染未入库文件扫描
+
+2026年7月28日巡检 A4 电梯作业指导书时，工作区根目录短暂出现 `tmpb7dkhdpx/融泽府项目_电梯使用安全管理及维保监督作业指导书_A4附件表单完整版.docx`，随后又被清理；同时还保留了 `tmpt_c02nxj/src/...` 这类临时解包目录。旧扫描规则会把这种 `tmp[a-z0-9_]{6,}` 临时路径误列进 `Recent Unlogged Office Files`。
+
+处理：`scripts/rzf-summarize-issues` 现在会忽略路径任意部分匹配 `tmp[a-z0-9_]{6,}` 的临时目录，避免把解包/复制 scratch 当成新的融泽府交付物。
 
 ### QA 脚本默认路径曾依赖当前目录
 

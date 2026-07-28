@@ -60,16 +60,16 @@ OfficeCLI toolchain.
   normalizing a prefixed OPC manifest root such as `<ns0:Types>`; until the
   user approves local installation, QA logs from the active binary may still
   show the old signal.
+- Treat Word `settings.xml` validation failures involving invalid
+  `mc:Ignorable` prefixes, undeclared compatibility prefixes, or unexpected
+  settings children such as `w:zoom` as generator/template or repair-copy OOXML
+  normalization work before opening an OfficeCLI parser task.
 - Treat dirty Word page fields such as `{ PAGE }` with cached-result warnings as
   project style warnings first; they usually indicate a Word re-render on open,
   not a delivery defect by default.
 - Treat Word table-property schema failures involving `w:tblBorders`, `w:shd`,
   or missing `w:shd/@w:val` as generator/template OOXML defects before opening
   an OfficeCLI parser task.
-- Treat Word `settings.xml` `mc:Ignorable` failures that reference undeclared
-  compatibility prefixes such as `w14`, `w15`, or `w16*` as generator/repair
-  OOXML defects: normalize the namespace declarations or remove stale ignorable
-  prefixes before opening an OfficeCLI parser task.
 - Treat Excel `text overflow` findings with `suggest.rowHeight`,
   `customHeight=false`, `height=auto`, or `autoFit=true` auto-fit suggestions as real layout
   work for the Rongzefu generator or workbook row heights, not as Chinese
@@ -99,6 +99,9 @@ OfficeCLI toolchain.
   queues; those preserve the
   pre-repair state and should not be treated as delivery artifacts needing
   routine QA logging or current repair routing.
+- Ignore Python/tempfile-style workspace scratch directories whose names match
+  `tmp[a-z0-9_]{6,}`; those are transient extraction/copy workspaces, not
+  delivery artifacts.
 - After source changes, build the fork and prepare local installation with
   `scripts/rzf-install-local`; replacing the active local binary requires
   explicit approval.

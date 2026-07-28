@@ -64,6 +64,10 @@ one-off manual cleanup.
   missing `w:shd/@w:val` should route to the Rongzefu generator/template layer
   first because they indicate invalid OOXML table property ordering or
   incomplete shading attributes.
+- Word `settings.xml` validation errors around invalid `mc:Ignorable` prefixes,
+  undeclared compatibility prefixes, or unexpected settings children such as
+  `w:zoom` should also route to the Rongzefu generator/template or repair-copy
+  layer first.
 - Excel `text overflow` findings with `suggest.rowHeight`,
   `customHeight=false`, `height=auto`, or `autoFit=true` auto-fit suggestions are real layout
   defects for generated workbooks; classify them as generator/layout work
@@ -122,12 +126,9 @@ one-off manual cleanup.
 - Workspace discovery and live summary queues should ignore backup-only
   artifacts, including `~$` Word temporary lock files, `自动审核备份/` copies,
   `.before_*` snapshots, `.pre_ooxml_repair` snapshots, and `_pre_xmlfix`
-  repair-before-change files, so current counts stay focused on real
-  deliverables while historical log evidence remains preserved.
-- Word `settings.xml` `mc:Ignorable` errors with undeclared compatibility
-  prefixes are routed to the Rongzefu generator/repair layer. Normalize the
-  settings namespace declarations, or remove stale ignorable prefixes, before
-  opening an OfficeCLI parser task.
+  repair-before-change files, plus `tmp[a-z0-9_]{6,}` scratch directories, so
+  current counts stay focused on real deliverables while historical log
+  evidence remains preserved.
 - `scripts/rzf-install-local` builds this fork and installs it as the local
   `officecli` when the .NET SDK is available.
 

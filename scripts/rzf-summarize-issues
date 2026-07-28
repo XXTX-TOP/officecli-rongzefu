@@ -29,6 +29,7 @@ IGNORED_WORKSPACE_NAME_MARKERS = {
     ".pre_ooxml_repair",
     "_pre_xmlfix",
 }
+IGNORED_WORKSPACE_TEMP_DIR_RE = re.compile(r"^tmp[a-z0-9_]{6,}$")
 DOCUMENT_WRITING_CORRECTION_SCOPE = [
     (
         "Structure hierarchy",
@@ -168,6 +169,8 @@ def is_ignored_workspace_artifact_path(path: Path) -> bool:
     if any(marker in lowered_name for marker in IGNORED_WORKSPACE_NAME_MARKERS):
         return True
     if any(part.startswith(".") for part in path.parts):
+        return True
+    if any(IGNORED_WORKSPACE_TEMP_DIR_RE.match(part) for part in path.parts):
         return True
     if path == REPO_ROOT or REPO_ROOT in path.parents:
         return True
@@ -517,12 +520,20 @@ def is_word_table_property_schema_failure(output: str) -> bool:
     return has_table_property_order_error or has_invalid_shading
 
 
-def is_word_mc_ignorable_prefix_failure(output: str) -> bool:
+def is_word_settings_schema_failure(output: str) -> bool:
     lowered = output.lower()
+    if "part: /word/settings.xml" not in lowered:
+        return False
     return (
-        "the ignorable attribute is invalid" in lowered
-        and "contains an invalid prefix that is not defined" in lowered
-        and "part: /word/settings.xml" in lowered
+        (
+            "the ignorable attribute is invalid" in lowered
+            and "contains an invalid prefix that is not defined" in lowered
+        )
+        or "undeclared prefix" in lowered
+        or (
+            "unexpected child element" in lowered
+            and "wordprocessingml/2006/main:zoom" in lowered
+        )
     )
 
 
@@ -554,12 +565,12 @@ def analyze_validate_output(path: Path, exit_code: int, output: str, first_line_
             "first_line": first_line_text,
         }
 
-    if is_word_mc_ignorable_prefix_failure(output):
+    if is_word_settings_schema_failure(output):
         return {
             "kind": "validation-schema",
             "fix_layer": "rongzefu-generator",
             "actionable": True,
-            "reason": "Word settings mc:Ignorable references undeclared compatibility prefixes; normalize settings namespace declarations or remove stale mc prefixes in the generator or repair copy",
+            "reason": "Word settings.xml is schema-invalid; normalize mc:Ignorable prefixes and settings child order in the generator or repair copy",
             "first_line": first_line_text,
         }
 
