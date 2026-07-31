@@ -167,6 +167,12 @@
 
 处理：`scripts/rzf-summarize-issues` 现在会忽略路径任意部分匹配 `tmp[a-z0-9_]{6,}` 的临时目录，避免把解包/复制 scratch 当成新的融泽府交付物。
 
+### Excel styles.xml font 顺序失败不应停留在泛化分流
+
+2026年7月31日复检设备房施工报价单补项建议表时，`officecli validate` 对 `xl/styles.xml` 报 1 个 schema 错误：`font` 下的 `color` 子元素顺序不符合 SpreadsheetML schema。样本字体顺序为 `name/family/color/sz/scheme`，而生成器或修复副本应输出类似 `sz/color/name/family/scheme` 的 schema 顺序。这不是中文项目样式噪音，也不需要先开 OfficeCLI 源码解析任务。
+
+处理：`scripts/rzf-office-qa` 和 `scripts/rzf-summarize-issues` 现在会把该类 `xl/styles.xml` 字体子元素顺序错误归入 `validation-schema` / `rongzefu-generator`，提示先规范化 Excel 样式部件或从可编辑源重生成。
+
 ### QA 脚本默认路径曾依赖当前目录
 
 自动化有时会从融泽府工作区根目录直接调用仓库里的 `scripts/rzf-office-qa` 或 `scripts/rzf-summarize-issues`。旧实现把 `.officecli-rzf/issues.jsonl` 和 `issue-summary.md` 解析为当前目录相对路径，导致脚本能运行但会读到空日志，或者把摘要写到仓库外，误导后续判断。

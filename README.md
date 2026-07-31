@@ -104,6 +104,7 @@ scripts/rzf-install-local
 - Word 页码域若仅被标记为 dirty/cached result（如 `{ PAGE }`），也先按项目样式噪音处理；这类提示通常只表示 Word 打开后会重算字段，不默认视为待修复缺陷。
 - Word 表格属性若出现 `w:tblBorders`/`w:shd` 顺序或 `w:shd` 缺少 `w:val` 的 schema 失败，先按融泽府生成器或模板 OOXML 结构问题处理。
 - Excel 出现 `text overflow` 并带有 `suggest.rowHeight`、`customHeight=false`、`height=auto` 或 `autoFit=true` 自动适配建议时，属于真实版式修复信号，应路由到生成器或表格行高设置，不归入项目样式噪音；非合并单元格固定行高可用 `officecli set <file> '/Sheet/row[N]' --prop customHeight=false`、`--prop height=auto` 或 `--prop autoFit=true` 清除固定行高。
+- Excel `xl/styles.xml` 若在 `font` 下因 `color` 子元素顺序触发 schema 失败，先按融泽府生成器或修复副本的样式部件规范化处理；字体子元素应按 SpreadsheetML 顺序输出，例如 `sz`、`color`、`name`、`family`、`scheme`。
 - 非交互终端不一定加载 `~/.zshrc`，脚本里要显式查找 `/Users/xiongshijie/.local/bin/officecli`。
 - `scripts/rzf-office-qa` 和 `scripts/rzf-summarize-issues` 的默认日志与摘要路径现在按仓库自身定位，不再依赖调用时的当前目录。
 - 本仓库已经裁掉上游大体积展示素材，所以 README 不能再引用 `assets/` 里的宣传图。

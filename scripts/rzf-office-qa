@@ -313,6 +313,16 @@ def is_word_settings_schema_failure(output: str) -> bool:
     )
 
 
+def is_excel_styles_font_schema_failure(output: str) -> bool:
+    lowered = output.lower()
+    return (
+        "part: /xl/styles.xml" in lowered
+        and "unexpected child element" in lowered
+        and "spreadsheetml/2006/main:color" in lowered
+        and "/x:stylesheet[1]/x:fonts[1]/x:font" in lowered
+    )
+
+
 def analyze_validate_output(path: Path, exit_code: int, output: str) -> dict[str, object]:
     if exit_code == 0:
         return {
@@ -347,6 +357,15 @@ def analyze_validate_output(path: Path, exit_code: int, output: str) -> dict[str
             "fix_layer": "rongzefu-generator",
             "actionable": True,
             "reason": "Word settings.xml is schema-invalid; normalize mc:Ignorable prefixes and settings child order in the generator or repair copy",
+            "first_line": first_line,
+        }
+
+    if is_excel_styles_font_schema_failure(output):
+        return {
+            "kind": "validation-schema",
+            "fix_layer": "rongzefu-generator",
+            "actionable": True,
+            "reason": "Excel styles.xml font children are schema-invalid; emit font children in SpreadsheetML order in the generator or repair copy",
             "first_line": first_line,
         }
 

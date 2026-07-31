@@ -76,6 +76,10 @@ OfficeCLI toolchain.
   formal-document style noise. For non-merged rows with a fixed height, use
   `officecli set <file> '/Sheet/row[N]' --prop customHeight=false` or
   `--prop height=auto` or `--prop autoFit=true` to clear the explicit row height.
+- Treat Excel `xl/styles.xml` schema failures where a `font` rejects a `color`
+  child as workbook style-generation defects first. The generator or repair
+  copy should emit SpreadsheetML font children in schema order, for example
+  `sz`, `color`, `name`, `family`, then `scheme`.
 - The Rongzefu helper scripts resolve their default log and summary paths from
   the repository itself, so they can be called from the workspace root without
   silently creating a second `.officecli-rzf/`.

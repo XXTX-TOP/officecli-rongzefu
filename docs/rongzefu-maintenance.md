@@ -75,6 +75,11 @@ one-off manual cleanup.
   rows, OfficeCLI can clear the explicit height with
   `officecli set <file> '/Sheet/row[N]' --prop customHeight=false` or
   `--prop height=auto` or `--prop autoFit=true`.
+- Excel `xl/styles.xml` validation failures where a font rejects a `color`
+  child should route to the generator/template or repair-copy layer first. The
+  current Rongzefu sample used `name/family/color/sz/scheme`; emit schema-order
+  font children such as `sz/color/name/family/scheme` before treating it as an
+  OfficeCLI parser issue.
 - If `officecli validate` says `Required Types tag not found` but the OOXML
   package still contains `[Content_Types].xml`, route that sample as an
   `officecli-parse-bug` / `officecli-source` issue before blaming the editable
