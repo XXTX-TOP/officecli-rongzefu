@@ -42,7 +42,7 @@ When working in the Rongzefu fork, treat real project artifacts and QA logs as p
 - Use `Latest-state known project warning count` for the current project-warning scale; `Historical known project warning count` is a cumulative recurrence signal and grows with no-delta rechecks.
 - If the summary shows `Files Modified Since Latest QA`, rerun `scripts/rzf-office-qa` for those paths, rerun `scripts/rzf-summarize-issues --print`, and confirm `P0 QA coverage` is clear before trusting the logged state or moving them into historical-regeneration handling; the summary intentionally ignores mtime drift within the script's 60-second post-QA grace window.
 - Route Word `settings.xml` `mc:Ignorable` errors with undeclared `w14`/`w15`/`w16*` prefixes, and `w:zoom` settings child-order schema failures, to the Rongzefu generator or repair-copy layer before opening an OfficeCLI parser task.
-- Route Excel `xl/styles.xml` font child-order schema failures, especially `color` under `font` after `name/family`, to the Rongzefu generator or repair-copy layer; emit SpreadsheetML font children in schema order such as `sz/color/name/family/scheme`.
+- Route Excel `xl/styles.xml` font child-order schema failures, especially `color` under `font` after `name/family`, to the OfficeCLI source/install-regression lane; the fork normalizes SpreadsheetML font children on the validation clone only, so do not rewrite the original workbook unless the installed fork still fails.
 - Do not replace `/Users/xiongshijie/.local/bin/officecli` without explicit approval in the current thread.
 
 ---

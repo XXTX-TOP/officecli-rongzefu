@@ -169,9 +169,9 @@
 
 ### Excel styles.xml font 顺序失败不应停留在泛化分流
 
-2026年7月31日复检设备房施工报价单补项建议表时，`officecli validate` 对 `xl/styles.xml` 报 1 个 schema 错误：`font` 下的 `color` 子元素顺序不符合 SpreadsheetML schema。样本字体顺序为 `name/family/color/sz/scheme`，而生成器或修复副本应输出类似 `sz/color/name/family/scheme` 的 schema 顺序。这不是中文项目样式噪音，也不需要先开 OfficeCLI 源码解析任务。
+2026年7月31日复检设备房施工报价单补项建议表时，`officecli validate` 对 `xl/styles.xml` 报 1 个 schema 错误：`font` 下的 `color` 子元素顺序不被 SDK validator 接受。样本默认字体顺序为常见的 `name/family/color/sz/scheme`，Excel 可读取，`view issues` 也为 0；用副本实测后，将默认字体在校验链路中规范化为 `sz/color/name/family/scheme` 可通过验证。这不是中文项目样式噪音，也不应继续停留在泛化生成器分流。
 
-处理：`scripts/rzf-office-qa` 和 `scripts/rzf-summarize-issues` 现在会把该类 `xl/styles.xml` 字体子元素顺序错误归入 `validation-schema` / `rongzefu-generator`，提示先规范化 Excel 样式部件或从可编辑源重生成。
+处理：OfficeCLI 源码现在只在 `validate` 的 throwaway clone 上规范化 SpreadsheetML font 子节点顺序，不改原始工作簿；`scripts/rzf-office-qa` 和 `scripts/rzf-summarize-issues` 会把该类旧活动二进制日志归入 `officecli-validation-bug` / `officecli-source`，在摘要中进入 `P1 OfficeCLI source install/regression`，安装授权后再用活动二进制回归。
 
 ### QA 脚本默认路径曾依赖当前目录
 
@@ -225,7 +225,7 @@ Codex 或自动化运行时不一定读取用户 shell 配置，直接调用 `of
 - 保持 `Document Writing Correction Scope` 可见，把用户指出并补充的十二类文档写作质量问题纳入后续修复。
 - 保持未入日志的新 Office 文件可见，避免“未检查”被误读成“无新增问题”。
 - 保持 QA 截止线附近的未入日志积压可见，避免“不是最新文件”被误读成“无需补 QA”。
-- 将重复出现的 Word 结构问题优先转成 OfficeCLI 校验或生成器修复；`Required Types tag not found` / `<ns0:Types>` manifest 样本已有源码修复，下一步是授权安装后用活动二进制回归。
+- 将重复出现的 Word/Excel 结构问题优先转成 OfficeCLI 校验或生成器修复；`Required Types tag not found` / `<ns0:Types>` manifest 样本和 Excel `xl/styles.xml` font 顺序样本已有源码修复，下一步是授权安装后用活动二进制回归。
 - 为 Excel 照片水印、整改台账、PPT 汇报分别积累最小真实样例。
 - 把 README、维护文档、脚本行为保持同步，避免工具已变但说明没变。
 - 在得到明确授权后，用本分支构建结果替换本机 `officecli`，再用真实 Office 文件回归验证。

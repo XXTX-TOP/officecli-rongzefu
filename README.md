@@ -23,6 +23,7 @@
   如果同路径存在同名 `.md`，摘要应直接带出该可编辑源路径，减少人工追溯。
 - 如果某个文件在“该路径最后一次 QA 记录”之后超过脚本 60 秒容差又被修改，摘要也要单独列到 `Files Modified Since Latest QA`；这类文件在补跑 `scripts/rzf-office-qa` 之前，不能把旧日志状态当成当前事实。补跑后必须重新运行 `scripts/rzf-summarize-issues --print`，确认 `P0 QA coverage` 不再提示该文件。
 - 如果 `validate` 报 `Required Types tag not found`，但包内实际存在 `[Content_Types].xml`，先按 OfficeCLI 解析边界处理，不要直接把它归为源文件已损坏。本分支源码会在该错误出现时把 `<ns0:Types>` 这类 OPC manifest 根节点窄范围标准化后重试；在用户授权安装前，本机活动二进制仍可能继续记录旧信号。
+- 如果 Excel `xl/styles.xml` 在 `font` 下因 `color` 子元素顺序触发 schema 失败，先按 OfficeCLI validator 兼容边界处理。本分支源码会只在校验用 clone 上规范化 SpreadsheetML font 子节点顺序，不改原始工作簿；在用户授权安装前，本机活动二进制仍可能继续记录旧信号。
 - 工作区里新生成但尚未写入 QA 日志的 Office 文件，也要通过 `scripts/rzf-summarize-issues` 显式标出，避免把“没检”误看成“没问题”。
 - 如果最新日志时间点之前几天内已经产出了不少 Office 文件，但它们从未进入 QA 日志，也要在摘要里的 `Recent Unlogged Backlog` 单独提示，避免把“卡在 QA 截止线前的积压”误看成“当前工作区很干净”。
 - `Recent Unlogged Office Files`、`Recent Unlogged Backlog` 和当前修复队列只看融泽府工作区真实交付物，不把仓库内技能样例 `.pptx`、`~$` Word 临时锁文件、`自动审核备份/` 里的 QA 备份副本、`.before_*`、`.pre_ooxml_repair`、`_pre_xmlfix` 修复前备份，或 `tmp[a-z0-9_]{6,}` 这类临时解包目录混进待办噪音里；若这类备份已入日志，摘要只保留总数提示，不把它计入 live 队列。
@@ -104,7 +105,7 @@ scripts/rzf-install-local
 - Word 页码域若仅被标记为 dirty/cached result（如 `{ PAGE }`），也先按项目样式噪音处理；这类提示通常只表示 Word 打开后会重算字段，不默认视为待修复缺陷。
 - Word 表格属性若出现 `w:tblBorders`/`w:shd` 顺序或 `w:shd` 缺少 `w:val` 的 schema 失败，先按融泽府生成器或模板 OOXML 结构问题处理。
 - Excel 出现 `text overflow` 并带有 `suggest.rowHeight`、`customHeight=false`、`height=auto` 或 `autoFit=true` 自动适配建议时，属于真实版式修复信号，应路由到生成器或表格行高设置，不归入项目样式噪音；非合并单元格固定行高可用 `officecli set <file> '/Sheet/row[N]' --prop customHeight=false`、`--prop height=auto` 或 `--prop autoFit=true` 清除固定行高。
-- Excel `xl/styles.xml` 若在 `font` 下因 `color` 子元素顺序触发 schema 失败，先按融泽府生成器或修复副本的样式部件规范化处理；字体子元素应按 SpreadsheetML 顺序输出，例如 `sz`、`color`、`name`、`family`、`scheme`。
+- Excel `xl/styles.xml` 若在 `font` 下因 `color` 子元素顺序触发 schema 失败，先按 OfficeCLI validator 对常见 XLSX 字体顺序过严处理；本分支源码只规范化校验副本中的 SpreadsheetML font 子节点，常见 `name/family/color/sz/scheme` 默认字体会在 clone 上按 `sz/color/name/family/scheme` 校验，不改原文件。
 - 非交互终端不一定加载 `~/.zshrc`，脚本里要显式查找 `/Users/xiongshijie/.local/bin/officecli`。
 - `scripts/rzf-office-qa` 和 `scripts/rzf-summarize-issues` 的默认日志与摘要路径现在按仓库自身定位，不再依赖调用时的当前目录。
 - 本仓库已经裁掉上游大体积展示素材，所以 README 不能再引用 `assets/` 里的宣传图。

@@ -77,9 +77,10 @@ OfficeCLI toolchain.
   `officecli set <file> '/Sheet/row[N]' --prop customHeight=false` or
   `--prop height=auto` or `--prop autoFit=true` to clear the explicit row height.
 - Treat Excel `xl/styles.xml` schema failures where a `font` rejects a `color`
-  child as workbook style-generation defects first. The generator or repair
-  copy should emit SpreadsheetML font children in schema order, for example
-  `sz`, `color`, `name`, `family`, then `scheme`.
+  child as an OfficeCLI validator compatibility boundary first. The fork source
+  now normalizes SpreadsheetML font children on the validation clone only; until
+  local installation is approved, active-binary QA logs may still show this
+  signal and should route to `officecli-source` / install-regression.
 - The Rongzefu helper scripts resolve their default log and summary paths from
   the repository itself, so they can be called from the workspace root without
   silently creating a second `.officecli-rzf/`.

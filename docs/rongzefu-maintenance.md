@@ -76,10 +76,10 @@ one-off manual cleanup.
   `officecli set <file> '/Sheet/row[N]' --prop customHeight=false` or
   `--prop height=auto` or `--prop autoFit=true`.
 - Excel `xl/styles.xml` validation failures where a font rejects a `color`
-  child should route to the generator/template or repair-copy layer first. The
-  current Rongzefu sample used `name/family/color/sz/scheme`; emit schema-order
-  font children such as `sz/color/name/family/scheme` before treating it as an
-  OfficeCLI parser issue.
+  child should route to the OfficeCLI source/install-regression lane first. The
+  fork now normalizes SpreadsheetML font children on the validation clone only;
+  do not rewrite the original workbook or open a generator fix unless the
+  installed fork still reproduces the failure.
 - If `officecli validate` says `Required Types tag not found` but the OOXML
   package still contains `[Content_Types].xml`, route that sample as an
   `officecli-parse-bug` / `officecli-source` issue before blaming the editable

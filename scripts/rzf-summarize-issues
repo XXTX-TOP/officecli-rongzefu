@@ -86,6 +86,11 @@ SOURCE_FIXES_PENDING_INSTALL = [
         "`Required Types tag not found` / prefixed `[Content_Types].xml` manifest root",
         "Source now normalizes the manifest root after the SDK failure; install the fork and rerun QA before opening another source fix.",
     ),
+    (
+        "Excel styles.xml font child order",
+        "`xl/styles.xml` font child order rejected at `color`",
+        "Source now normalizes SpreadsheetML font children on the validation clone; install the fork and rerun QA before opening a generator fix.",
+    ),
 ]
 
 ACTIONABLE_CONTENT_PATTERNS = [
@@ -586,10 +591,10 @@ def analyze_validate_output(path: Path, exit_code: int, output: str, first_line_
 
     if is_excel_styles_font_schema_failure(output):
         return {
-            "kind": "validation-schema",
-            "fix_layer": "rongzefu-generator",
+            "kind": "officecli-validation-bug",
+            "fix_layer": "officecli-source",
             "actionable": True,
-            "reason": "Excel styles.xml font children are schema-invalid; emit font children in SpreadsheetML order in the generator or repair copy",
+            "reason": "Excel styles.xml font child order is Office-tolerated but SDK-validator-strict; source now normalizes font children on the validation clone",
             "first_line": first_line_text,
         }
 

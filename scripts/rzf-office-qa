@@ -362,10 +362,10 @@ def analyze_validate_output(path: Path, exit_code: int, output: str) -> dict[str
 
     if is_excel_styles_font_schema_failure(output):
         return {
-            "kind": "validation-schema",
-            "fix_layer": "rongzefu-generator",
+            "kind": "officecli-validation-bug",
+            "fix_layer": "officecli-source",
             "actionable": True,
-            "reason": "Excel styles.xml font children are schema-invalid; emit font children in SpreadsheetML order in the generator or repair copy",
+            "reason": "Excel styles.xml font child order is Office-tolerated but SDK-validator-strict; source now normalizes font children on the validation clone",
             "first_line": first_line,
         }
 

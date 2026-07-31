@@ -26,6 +26,26 @@ namespace OfficeCli.Core;
 /// </summary>
 internal static class RawXmlHelper
 {
+    private static readonly IReadOnlyDictionary<string, int> SpreadsheetFontChildOrder =
+        new Dictionary<string, int>(StringComparer.Ordinal)
+        {
+            ["b"] = 0,
+            ["i"] = 1,
+            ["strike"] = 2,
+            ["outline"] = 3,
+            ["shadow"] = 4,
+            ["condense"] = 5,
+            ["extend"] = 6,
+            ["u"] = 7,
+            ["vertAlign"] = 8,
+            ["sz"] = 9,
+            ["color"] = 10,
+            ["name"] = 11,
+            ["family"] = 12,
+            ["charset"] = 13,
+            ["scheme"] = 14,
+        };
+
     /// <summary>
     /// Perform a raw XML operation on a document part's root element.
     /// </summary>
@@ -574,13 +594,16 @@ internal static class RawXmlHelper
         // rather than touching part.RootElement (which would trigger a load).
         FlushLoadedPartRoots(package);
         using var cloneStream = new MemoryStream();
+        // The clone is intentionally editable: validation-only normalizers may
+        // adjust the throwaway package before the SDK validator runs.
         using OpenXmlPackage clone = package switch
         {
-            DocumentFormat.OpenXml.Packaging.SpreadsheetDocument s => s.Clone(cloneStream, false),
-            DocumentFormat.OpenXml.Packaging.WordprocessingDocument w => w.Clone(cloneStream, false),
-            DocumentFormat.OpenXml.Packaging.PresentationDocument p => p.Clone(cloneStream, false),
-            _ => package.Clone(cloneStream, false),
+            DocumentFormat.OpenXml.Packaging.SpreadsheetDocument s => s.Clone(cloneStream, true),
+            DocumentFormat.OpenXml.Packaging.WordprocessingDocument w => w.Clone(cloneStream, true),
+            DocumentFormat.OpenXml.Packaging.PresentationDocument p => p.Clone(cloneStream, true),
+            _ => package.Clone(cloneStream, true),
         };
+        NormalizeSpreadsheetFontChildOrderForValidation(clone);
         var errors = PreflightXmlParts(clone);
         // BUG-R5B(BUG2): an orphaned header/footer reference (a
         // w:headerReference / w:footerReference whose r:id has no matching
@@ -673,6 +696,55 @@ internal static class RawXmlHelper
             }
         }
         return errors;
+    }
+
+    /// <summary>
+    /// Some widely generated XLSX stylesheets serialize CT_Font descriptors as
+    /// name/family/color/sz/scheme. Excel reads them, but the SDK validator rejects
+    /// color after family. Normalize only the validation clone so the source file is
+    /// not rewritten and true workbook content checks can continue.
+    /// </summary>
+    private static void NormalizeSpreadsheetFontChildOrderForValidation(OpenXmlPackage package)
+    {
+        if (package is not DocumentFormat.OpenXml.Packaging.SpreadsheetDocument spreadsheet)
+            return;
+
+        var stylesheet = spreadsheet.WorkbookPart?.WorkbookStylesPart?.Stylesheet;
+        if (stylesheet == null) return;
+
+        var fonts = stylesheet.Fonts;
+        if (fonts == null) return;
+
+        var changed = false;
+        foreach (var font in fonts.Elements<DocumentFormat.OpenXml.Spreadsheet.Font>().ToList())
+        {
+            var children = font.ChildElements.ToList();
+            if (children.Count < 2) continue;
+            if (children.Any(child => !SpreadsheetFontChildOrder.ContainsKey(child.LocalName)))
+                continue;
+
+            var ordered = children
+                .Select((child, index) => new
+                {
+                    Child = child,
+                    OriginalIndex = index,
+                    Order = SpreadsheetFontChildOrder[child.LocalName],
+                })
+                .OrderBy(item => item.Order)
+                .ThenBy(item => item.OriginalIndex)
+                .Select(item => item.Child)
+                .ToList();
+
+            if (children.SequenceEqual(ordered)) continue;
+
+            font.RemoveAllChildren();
+            foreach (var child in ordered)
+                font.AppendChild(child);
+            changed = true;
+        }
+
+        if (changed)
+            stylesheet.Save();
     }
 
     /// <summary>
