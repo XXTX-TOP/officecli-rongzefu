@@ -24,6 +24,9 @@ STALE_QA_MODIFIED_GRACE_SECONDS = 60
 IGNORED_WORKSPACE_PARTS = {
     "自动审核备份",
 }
+IGNORED_NON_RONGZEFU_PROJECT_MARKERS = {
+    "紫樾府",
+}
 IGNORED_WORKSPACE_NAME_MARKERS = {
     ".before_",
     ".pre_ooxml_repair",
@@ -178,6 +181,12 @@ def is_ignored_workspace_artifact_path(path: Path) -> bool:
     if any(IGNORED_WORKSPACE_TEMP_DIR_RE.match(part) for part in path.parts):
         return True
     if path == REPO_ROOT or REPO_ROOT in path.parents:
+        return True
+    if any(
+        marker in part
+        for marker in IGNORED_NON_RONGZEFU_PROJECT_MARKERS
+        for part in path.parts
+    ):
         return True
     return any(part in IGNORED_WORKSPACE_PARTS for part in path.parts)
 

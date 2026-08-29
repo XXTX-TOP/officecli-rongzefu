@@ -167,6 +167,12 @@
 
 处理：`scripts/rzf-summarize-issues` 现在会忽略路径任意部分匹配 `tmp[a-z0-9_]{6,}` 的临时目录，避免把解包/复制 scratch 当成新的融泽府交付物。
 
+### 其他项目输出不应污染融泽府 QA 覆盖
+
+2026年8月29日巡检时，最新 QA 截止时间仍停留在 2026年8月1日，`outputs/紫樾府会议纪要物业工作清单_20260803/` 下 4 个 Word/Excel 文件被列入 `Recent Unlogged Office Files`。这些文件路径和文件名均明确标注为紫樾府，不属于融泽府 OfficeCLI 维护队列；如果按融泽府 P0 补跑，会把跨项目材料混进本项目 QA 日志。
+
+处理：`scripts/rzf-summarize-issues` 现在会在工作区扫描和 live summary 队列中排除路径任意部分明确包含 `紫樾府` 的 Office 文件。跨项目文件应转入对应项目流程检查，不再作为融泽府 QA 覆盖缺口。
+
 ### Excel styles.xml font 顺序失败不应停留在泛化分流
 
 2026年7月31日复检设备房施工报价单补项建议表时，`officecli validate` 对 `xl/styles.xml` 报 1 个 schema 错误：`font` 下的 `color` 子元素顺序不被 SDK validator 接受。样本默认字体顺序为常见的 `name/family/color/sz/scheme`，Excel 可读取，`view issues` 也为 0；用副本实测后，将默认字体在校验链路中规范化为 `sz/color/name/family/scheme` 可通过验证。这不是中文项目样式噪音，也不应继续停留在泛化生成器分流。

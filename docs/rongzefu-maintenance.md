@@ -131,9 +131,9 @@ one-off manual cleanup.
 - Workspace discovery and live summary queues should ignore backup-only
   artifacts, including `~$` Word temporary lock files, `自动审核备份/` copies,
   `.before_*` snapshots, `.pre_ooxml_repair` snapshots, and `_pre_xmlfix`
-  repair-before-change files, plus `tmp[a-z0-9_]{6,}` scratch directories, so
-  current counts stay focused on real deliverables while historical log
-  evidence remains preserved.
+  repair-before-change files, known non-Rongzefu project outputs such as
+  `紫樾府`, plus `tmp[a-z0-9_]{6,}` scratch directories, so current counts stay
+  focused on real deliverables while historical log evidence remains preserved.
 - `scripts/rzf-install-local` builds this fork and installs it as the local
   `officecli` when the .NET SDK is available.
 
