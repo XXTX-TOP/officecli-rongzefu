@@ -85,8 +85,13 @@ one-off manual cleanup.
   `officecli-parse-bug` / `officecli-source` issue before blaming the editable
   Rongzefu source. The current fork source normalizes prefixed OPC manifest
   roots such as `<ns0:Types>` only after that SDK failure and retries the open;
-  this is not active in `/Users/xiongshijie/.local/bin/officecli` until
-  installation is explicitly approved.
+  read-only commands perform that retry on a temporary copy so source-file mtime
+  stays stable. This is not active in `/Users/xiongshijie/.local/bin/officecli`
+  until installation is explicitly approved.
+- When a source-build or installed-fork regression gets past the manifest and
+  then reports root-level `word/document.xml` `mc:Ignorable` prefixes such as
+  `w14` or `wp14` are not declared, route the sample to the Rongzefu generator
+  or repair-copy OOXML normalization lane.
 - Rongzefu contract drafts can also contain stamp blocks, sign-date placeholders,
   and aligned signature lines with deliberate spacing; those should stay in the
   local QA profile unless they create a real delivery risk.

@@ -57,13 +57,18 @@ OfficeCLI toolchain.
 - If `validate` says `Required Types tag not found` but the package still
   contains `[Content_Types].xml`, route it as an OfficeCLI parser/source issue
   before blaming the Rongzefu editable source. The fork source now retries after
-  normalizing a prefixed OPC manifest root such as `<ns0:Types>`; until the
-  user approves local installation, QA logs from the active binary may still
-  show the old signal.
+  normalizing a prefixed OPC manifest root such as `<ns0:Types>` on a temporary
+  copy for read-only commands; until the user approves local installation, QA
+  logs from the active binary may still show the old signal.
 - Treat Word `settings.xml` validation failures involving invalid
   `mc:Ignorable` prefixes, undeclared compatibility prefixes, or unexpected
   settings children such as `w:zoom` as generator/template or repair-copy OOXML
   normalization work before opening an OfficeCLI parser task.
+- Treat Word `document.xml` root-level `mc:Ignorable` failures the same way
+  when the ignorable list references undeclared prefixes such as `w14` or
+  `wp14`. These can surface after the fork gets past a prefixed
+  `[Content_Types].xml` manifest, and should route to the Rongzefu generator or
+  repair-copy layer rather than a new OfficeCLI source task.
 - Treat dirty Word page fields such as `{ PAGE }` with cached-result warnings as
   project style warnings first; they usually indicate a Word re-render on open,
   not a delivery defect by default.

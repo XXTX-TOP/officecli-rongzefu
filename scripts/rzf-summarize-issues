@@ -551,6 +551,16 @@ def is_word_settings_schema_failure(output: str) -> bool:
     )
 
 
+def is_word_document_markup_compatibility_failure(output: str) -> bool:
+    lowered = output.lower()
+    if "part: /word/document.xml" not in lowered:
+        return False
+    return (
+        "the ignorable attribute is invalid" in lowered
+        and "contains an invalid prefix that is not defined" in lowered
+    ) or "undeclared prefix" in lowered
+
+
 def is_excel_styles_font_schema_failure(output: str) -> bool:
     lowered = output.lower()
     return (
@@ -595,6 +605,15 @@ def analyze_validate_output(path: Path, exit_code: int, output: str, first_line_
             "fix_layer": "rongzefu-generator",
             "actionable": True,
             "reason": "Word settings.xml is schema-invalid; normalize mc:Ignorable prefixes and settings child order in the generator or repair copy",
+            "first_line": first_line_text,
+        }
+
+    if is_word_document_markup_compatibility_failure(output):
+        return {
+            "kind": "validation-schema",
+            "fix_layer": "rongzefu-generator",
+            "actionable": True,
+            "reason": "Word document.xml has invalid mc:Ignorable compatibility prefixes; declare/remove prefixes in the generator or repair copy",
             "first_line": first_line_text,
         }
 

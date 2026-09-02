@@ -70,15 +70,23 @@ public static class DocumentHandlerFactory
             StripDanglingPackageRels(filePath);
             return OpenHandler(filePath, ext, editable);
         }
-        catch (Exception ex) when (IsContentTypesRootException(ex) && TryNormalizeContentTypesRoot(filePath))
+        catch (Exception ex) when (IsContentTypesRootException(ex))
         {
             // Some XML writers serialize the OPC manifest as <ns0:Types>
             // instead of the SDK/System.IO.Packaging-accepted default-namespace
             // <Types xmlns="..."> form. The package is ZIP-valid and
             // namespace-equivalent XML, but the SDK fails before validation with
-            // "Required Types tag not found". Normalize only that manifest root
-            // shape and retry the same open path.
-            return OpenHandler(filePath, ext, editable);
+            // "Required Types tag not found". For read-only commands, normalize
+            // a temp copy so view/validate do not advance the source file's mtime.
+            if (!editable)
+            {
+                var normalized = OpenHandlerWithNormalizedContentTypesRootCopy(filePath, ext);
+                if (normalized != null) return normalized;
+                throw;
+            }
+            if (TryNormalizeContentTypesRoot(filePath))
+                return OpenHandler(filePath, ext, editable);
+            throw;
         }
         catch (DocumentFormat.OpenXml.Packaging.OpenXmlPackageException ex)
         {
@@ -384,6 +392,104 @@ public static class DocumentHandlerFactory
         catch
         {
             return false;
+        }
+    }
+
+    private static IDocumentHandler? OpenHandlerWithNormalizedContentTypesRootCopy(string filePath, string ext)
+    {
+        string? tempPath = null;
+        try
+        {
+            tempPath = Path.Combine(Path.GetTempPath(), $"officecli-content-types-{Guid.NewGuid():N}{ext}");
+            File.Copy(filePath, tempPath);
+            if (!TryNormalizeContentTypesRoot(tempPath))
+            {
+                TryDeleteTempCopy(tempPath);
+                return null;
+            }
+        }
+        catch
+        {
+            if (tempPath != null) TryDeleteTempCopy(tempPath);
+            return null;
+        }
+
+        try
+        {
+            return new TempCopyDocumentHandler(OpenHandler(tempPath, ext, editable: false), tempPath);
+        }
+        catch
+        {
+            TryDeleteTempCopy(tempPath);
+            throw;
+        }
+    }
+
+    private static void TryDeleteTempCopy(string tempPath)
+    {
+        try { File.Delete(tempPath); }
+        catch { /* best-effort cleanup */ }
+    }
+
+    private sealed class TempCopyDocumentHandler(IDocumentHandler inner, string tempPath) : IDocumentHandler
+    {
+        public string ViewAsText(int? startLine = null, int? endLine = null, int? maxLines = null, HashSet<string>? cols = null)
+            => inner.ViewAsText(startLine, endLine, maxLines, cols);
+
+        public string ViewAsAnnotated(int? startLine = null, int? endLine = null, int? maxLines = null, HashSet<string>? cols = null)
+            => inner.ViewAsAnnotated(startLine, endLine, maxLines, cols);
+
+        public string ViewAsOutline() => inner.ViewAsOutline();
+
+        public string ViewAsStats() => inner.ViewAsStats();
+
+        public System.Text.Json.Nodes.JsonNode ViewAsStatsJson() => inner.ViewAsStatsJson();
+
+        public System.Text.Json.Nodes.JsonNode ViewAsOutlineJson() => inner.ViewAsOutlineJson();
+
+        public System.Text.Json.Nodes.JsonNode ViewAsTextJson(int? startLine = null, int? endLine = null, int? maxLines = null, HashSet<string>? cols = null)
+            => inner.ViewAsTextJson(startLine, endLine, maxLines, cols);
+
+        public List<DocumentIssue> ViewAsIssues(string? issueType = null, int? limit = null)
+            => inner.ViewAsIssues(issueType, limit);
+
+        public DocumentNode Get(string path, int depth = 1) => inner.Get(path, depth);
+
+        public List<DocumentNode> Query(string selector) => inner.Query(selector);
+
+        public List<string> Set(string path, Dictionary<string, string> properties) => inner.Set(path, properties);
+
+        public string Add(string parentPath, string type, InsertPosition? position, Dictionary<string, string> properties)
+            => inner.Add(parentPath, type, position, properties);
+
+        public string? Remove(string path, Dictionary<string, string>? properties = null) => inner.Remove(path, properties);
+
+        public string Move(string sourcePath, string? targetParentPath, InsertPosition? position, Dictionary<string, string>? properties = null)
+            => inner.Move(sourcePath, targetParentPath, position, properties);
+
+        public string CopyFrom(string sourcePath, string targetParentPath, InsertPosition? position)
+            => inner.CopyFrom(sourcePath, targetParentPath, position);
+
+        public string Raw(string partPath, int? startRow = null, int? endRow = null, HashSet<string>? cols = null)
+            => inner.Raw(partPath, startRow, endRow, cols);
+
+        public void RawSet(string partPath, string xpath, string action, string? xml)
+            => inner.RawSet(partPath, xpath, action, xml);
+
+        public (string RelId, string PartPath) AddPart(string parentPartPath, string partType, Dictionary<string, string>? properties = null)
+            => inner.AddPart(parentPartPath, partType, properties);
+
+        public List<ValidationError> Validate() => inner.Validate();
+
+        public bool TryExtractBinary(string path, string destPath, out string? contentType, out long byteCount)
+            => inner.TryExtractBinary(path, destPath, out contentType, out byteCount);
+
+        public void Save() => inner.Save();
+
+        public void Dispose()
+        {
+            inner.Dispose();
+            TryDeleteTempCopy(tempPath);
         }
     }
 

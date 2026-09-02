@@ -99,7 +99,7 @@
 
 2026年7月4日复检 3 份垃圾桶点位函件时，`officecli validate` 继续报 `Required Types tag not found`，但 ZIP 包内实际存在 `[Content_Types].xml`。这说明至少这组样本不能简单归类为“源文件丢件损坏”，而应优先视作 OfficeCLI 对某类 OOXML 根节点写法的解析边界。
 
-处理：`scripts/rzf-office-qa` 现在会把这类信号单独标记为 `officecli-parse-bug` / `officecli-source`；`scripts/rzf-summarize-issues` 也会在摘要里显示该分类，避免维护时先去改融泽府可编辑源。2026年7月24日源码侧补充失败后重试逻辑：当 SDK 报该错误且包内 manifest 是 `<ns0:Types>` 这类命名空间等价写法时，仅标准化 `[Content_Types].xml` 根节点再重开文件。
+处理：`scripts/rzf-office-qa` 现在会把这类信号单独标记为 `officecli-parse-bug` / `officecli-source`；`scripts/rzf-summarize-issues` 也会在摘要里显示该分类，避免维护时先去改融泽府可编辑源。2026年7月24日源码侧补充失败后重试逻辑：当 SDK 报该错误且包内 manifest 是 `<ns0:Types>` 这类命名空间等价写法时，仅标准化 `[Content_Types].xml` 根节点再重开文件。2026年9月2日复核发现，只读回归不应在原文件上执行该标准化；源码已改为用临时副本重试，避免 `validate` 推新交付物 mtime。本分支源码构建产物已经能越过该 manifest，但同一组旧文件随后暴露 `word/document.xml` 根节点 `mc:Ignorable="w14 wp14"` 引用未声明前缀的 schema 失败；该后续失败应归为 `validation-schema` / `rongzefu-generator`，避免在安装 manifest 修复后继续误开 OfficeCLI 源码任务。
 
 ### 历史可处理记录容易被误读成当前待办
 

@@ -22,7 +22,7 @@
   这里的“历史”要按文件本身是否已经陈旧判断，不能把昨天刚生成、今天第二次复检仍失败的文件直接移出当前待办。
   如果同路径存在同名 `.md`，摘要应直接带出该可编辑源路径，减少人工追溯。
 - 如果某个文件在“该路径最后一次 QA 记录”之后超过脚本 60 秒容差又被修改，摘要也要单独列到 `Files Modified Since Latest QA`；这类文件在补跑 `scripts/rzf-office-qa` 之前，不能把旧日志状态当成当前事实。补跑后必须重新运行 `scripts/rzf-summarize-issues --print`，确认 `P0 QA coverage` 不再提示该文件。
-- 如果 `validate` 报 `Required Types tag not found`，但包内实际存在 `[Content_Types].xml`，先按 OfficeCLI 解析边界处理，不要直接把它归为源文件已损坏。本分支源码会在该错误出现时把 `<ns0:Types>` 这类 OPC manifest 根节点窄范围标准化后重试；在用户授权安装前，本机活动二进制仍可能继续记录旧信号。
+- 如果 `validate` 报 `Required Types tag not found`，但包内实际存在 `[Content_Types].xml`，先按 OfficeCLI 解析边界处理，不要直接把它归为源文件已损坏。本分支源码会在该错误出现时把 `<ns0:Types>` 这类 OPC manifest 根节点窄范围标准化后重试；只读命令走临时副本，不应改动原文件 mtime；在用户授权安装前，本机活动二进制仍可能继续记录旧信号。
 - 如果 Excel `xl/styles.xml` 在 `font` 下因 `color` 子元素顺序触发 schema 失败，先按 OfficeCLI validator 兼容边界处理。本分支源码会只在校验用 clone 上规范化 SpreadsheetML font 子节点顺序，不改原始工作簿；在用户授权安装前，本机活动二进制仍可能继续记录旧信号。
 - 工作区里新生成但尚未写入 QA 日志的 Office 文件，也要通过 `scripts/rzf-summarize-issues` 显式标出，避免把“没检”误看成“没问题”。
 - 如果最新日志时间点之前几天内已经产出了不少 Office 文件，但它们从未进入 QA 日志，也要在摘要里的 `Recent Unlogged Backlog` 单独提示，避免把“卡在 QA 截止线前的积压”误看成“当前工作区很干净”。
@@ -99,8 +99,9 @@ scripts/rzf-install-local
 
 - `SKILL.md` 和 `skills/officecli/SKILL.md` 必须字节一致，否则仓库检查会失败。
 - Word 生成脚本要保留或规范化 `mc:Ignorable`，否则 `officecli validate` 会报结构问题。
+- Word `document.xml` 根节点若在 `mc:Ignorable` 中引用未声明的 `w14`/`wp14` 等兼容前缀，应按生成器或修复副本的 OOXML 规范化问题处理；这通常是 `<ns0:Types>` manifest 源码修复生效后暴露出来的下一层结构问题。
 - Word `settings.xml` 里的 `mc:Ignorable` 若引用了未声明的 `w14`/`w15`/`w16*` 等兼容前缀，或 `w:zoom` 等设置子节点顺序触发 schema 失败，应按生成器或修复副本的 OOXML 规范化问题处理：补齐命名空间声明、移除不再使用的 ignorable 前缀，或按 schema 调整 settings 子节点顺序，不归为 OfficeCLI 解析 bug。
-- 如果 `officecli validate` 报 `Required Types tag not found`，但包内实际存在 `[Content_Types].xml`，要优先按 OfficeCLI 解析问题排查，不要直接把锅甩给融泽府生成脚本；本分支源码已准备好对 `<ns0:Types>` manifest 根节点做失败后标准化重试。
+- 如果 `officecli validate` 报 `Required Types tag not found`，但包内实际存在 `[Content_Types].xml`，要优先按 OfficeCLI 解析问题排查，不要直接把锅甩给融泽府生成脚本；本分支源码已准备好对 `<ns0:Types>` manifest 根节点做失败后标准化重试，且只读命令应在临时副本上完成该重试。
 - 中文正式函件里，文件编号行、发文时间、公司落款、中文正文夹带楼栋户号和 Excel 文件名，会触发上游通用的格式提示。这些不一定是错误，要在融泽府 QA 规则里单独归类。
 - Word 页码域若仅被标记为 dirty/cached result（如 `{ PAGE }`），也先按项目样式噪音处理；这类提示通常只表示 Word 打开后会重算字段，不默认视为待修复缺陷。
 - Word 表格属性若出现 `w:tblBorders`/`w:shd` 顺序或 `w:shd` 缺少 `w:val` 的 schema 失败，先按融泽府生成器或模板 OOXML 结构问题处理。
