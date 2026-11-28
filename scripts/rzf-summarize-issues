@@ -52,15 +52,15 @@ DOCUMENT_WRITING_CORRECTION_SCOPE = [
     ),
     (
         "Rectification closure",
-        "Replace slogans with owner-action-deadline-evidence-recheck language, plus acceptance criteria, recheck mechanism, overdue escalation, and risk-based priority.",
+        "Replace slogans with owner-action-deadline-evidence-recheck language, plus acceptance criteria, recheck mechanism, overdue escalation, and risk-based priority. For lift intercom tests record call response, two-way audio, location display, and dated retest evidence.",
     ),
     (
         "Controlled document tone",
-        "Choose one document genre and keep its voice; avoid unsupported high-risk accusations, internal chat language, or responsibility conclusions before evidence.",
+        "Choose one document genre and keep its voice; avoid unsupported high-risk accusations, internal chat language, or responsibility conclusions before evidence. On handbook forms record receipt, reading status, and risk explanations separately for each signer.",
     ),
     (
         "Tables and ledgers",
-        "Use closeable fields, one main classification, unique issue IDs, unified statuses, and summary pages showing totals, closure, overdue items, risk, and responsible-party ranking.",
+        "Use closeable fields, one main classification, unique issue IDs and source sheet/row/photo references. Report raw records, occurrences, verified locations, and open items separately. Track overdue items and responsibility.",
     ),
     (
         "Word/PPT/Excel linkage",

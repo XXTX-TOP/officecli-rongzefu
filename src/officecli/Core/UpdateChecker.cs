@@ -38,6 +38,10 @@ internal static class UpdateChecker
     private const string PrimaryBase = "https://d.officecli.ai";
     private const string FallbackBase = "https://github.com/iOfficeAI/OfficeCLI";
     private const int CheckIntervalHours = 24;
+    private static readonly string? BuildVersion = typeof(UpdateChecker).Assembly
+        .GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion;
+    // Source-built Rongzefu releases are installed from their own repository.
+    private static bool IsRongzefuBuild => BuildVersion?.Contains("-rzf.", StringComparison.Ordinal) == true;
 
     /// <summary>
     /// Called on every officecli invocation. Spawns background upgrade if stale.
@@ -52,7 +56,7 @@ internal static class UpdateChecker
         // Apply pending update from previous background check (.update file).
         // After this returns, the current process image is still the OLD binary;
         // the NEW binary is on disk and will run on the *next* invocation.
-        ApplyPendingUpdate();
+        if (!IsRongzefuBuild) ApplyPendingUpdate();
 
         var config = LoadConfig();
 
@@ -62,7 +66,7 @@ internal static class UpdateChecker
         // version transition (after upgrade, or on first install). Doing this
         // here — not in ApplyPendingUpdate — ensures we always copy the
         // resources of the binary actually executing, not the previous one.
-        var currentVersion = GetCurrentVersion();
+        var currentVersion = BuildVersion;
         if (currentVersion != null && config.LastSkillRefreshVersion != currentVersion)
         {
             try { SkillInstaller.RefreshInstalled(); } catch { /* best effort */ }
@@ -71,7 +75,7 @@ internal static class UpdateChecker
         }
 
         // Respect autoUpdate setting
-        if (!config.AutoUpdate) return;
+        if (IsRongzefuBuild || !config.AutoUpdate) return;
 
         // If stale, spawn a background process to refresh (fire and forget)
         if (!config.LastUpdateCheck.HasValue ||
@@ -92,6 +96,7 @@ internal static class UpdateChecker
     /// </summary>
     internal static void RunRefresh()
     {
+        if (IsRongzefuBuild) return;
         try
         {
             var config = LoadConfig();
@@ -444,7 +449,7 @@ internal static class UpdateChecker
             // Read
             var value = key switch
             {
-                "autoupdate" => config.AutoUpdate.ToString().ToLowerInvariant(),
+                "autoupdate" => (!IsRongzefuBuild && config.AutoUpdate).ToString().ToLowerInvariant(),
                 "log" => config.Log.ToString().ToLowerInvariant(),
                 _ => null
             };
@@ -462,6 +467,16 @@ internal static class UpdateChecker
         switch (key)
         {
             case "autoupdate":
+                if (IsRongzefuBuild)
+                {
+                    if (ParseHelpers.IsTruthy(newValue))
+                    {
+                        Console.Error.WriteLine("Update Rongzefu builds with scripts/rzf-install-local from the fork.");
+                        return 1;
+                    }
+                    Console.WriteLine("autoUpdate = false");
+                    return 0;
+                }
                 config.AutoUpdate = ParseHelpers.IsTruthy(newValue);
                 break;
             case "log":
@@ -488,8 +503,7 @@ internal static class UpdateChecker
 
     private static string? GetCurrentVersion()
     {
-        var version = Assembly.GetExecutingAssembly()
-            .GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion;
+        var version = BuildVersion;
         if (version == null) return null;
         var match = Regex.Match(version, @"^(\d+\.\d+\.\d+)");
         return match.Success ? match.Groups[1].Value : version;

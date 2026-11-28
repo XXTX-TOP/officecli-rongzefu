@@ -486,10 +486,12 @@ def main() -> int:
     args = parser.parse_args()
 
     cli = officecli_path()
+    version_code, version_output = run([cli, "--version"])
     log_path = Path(args.log)
     exit_code = 0
     for file_name in args.files:
         record = qa_file(Path(file_name), cli)
+        record["officecli_version"] = first_nonempty_line(version_output) if version_code == 0 else None
         write_log(record, log_path)
         if args.json:
             print(json.dumps(record, ensure_ascii=False, indent=2))

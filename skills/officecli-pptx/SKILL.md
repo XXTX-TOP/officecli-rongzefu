@@ -5,9 +5,14 @@ description: "Use this skill any time a .pptx file is involved -- as input, outp
 
 # OfficeCLI PPTX Skill
 
+## 工程查验图册与进度汇报
+
+- 图片旁注明楼栋、楼层、部位、实见问题、来源记录和拍摄日期。方位不明时标注待核，缺少对应照片时注明缺图。
+- 按专业串联历次查验，区分首次发现、重复记录、整改反馈和现场复验。优先说明影响交付的事项，列出下一步动作、责任方与时间节点。汇总数量和状态逐项与同期台账对齐，重新打开成稿检查图文对应及遮挡。
+
 ## Setup
 
-If `officecli` is missing:
+For the Rongzefu fork on macOS or Linux, run `scripts/rzf-install-local` in its checkout. For upstream OfficeCLI:
 
 - **macOS / Linux**: `curl -fsSL https://d.officecli.ai/install.sh | bash`
 - **Windows (PowerShell)**: `irm https://d.officecli.ai/install.ps1 | iex`

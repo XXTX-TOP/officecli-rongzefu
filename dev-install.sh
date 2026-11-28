@@ -47,7 +47,9 @@ echo "Build complete."
 
 # Install
 EXISTING=$(command -v "$BINARY_NAME" 2>/dev/null || true)
-if [ -n "$EXISTING" ]; then
+if [ -n "${OFFICECLI_INSTALL_DIR:-}" ]; then
+    INSTALL_DIR="$OFFICECLI_INSTALL_DIR"
+elif [ -n "$EXISTING" ]; then
     INSTALL_DIR=$(dirname "$EXISTING")
     echo "Found existing installation at $EXISTING, upgrading..."
 else

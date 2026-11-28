@@ -2,6 +2,16 @@
 
 这是 `XXTX-TOP` 账号下专门为融泽府项目维护的 OfficeCLI 分支。它不是上游通用 README 的镜像，而是用来沉淀你自己的 Office 文件处理方式：函件、整改台账、巡检表、照片水印 Excel、汇报 PPT 和交付前质量检查，都要逐步变成可复用的工具链。
 
+## 当前分支版本
+
+`1.0.116-rzf.20261128` 基于本仓库的 OfficeCLI 源码。进入本仓库执行 `scripts/rzf-install-local`，再用 `command -v officecli` 和 `officecli --version` 核对活动版本。融泽府构建通过此仓库更新，保留项目校验修复及内嵌技能。
+
+| 工作场景 | 查看内嵌规则 | 本版核对内容 |
+| --- | --- | --- |
+| 照片台账、五方对讲复测 | `officecli load_skill excel` | 原始行与原图、重复点位、实际通话、整改与复测佐证 |
+| 业主装修手册、函件、签收表 | `officecli load_skill word`、`officecli load_skill word-form` | 签收与阅读分项确认、版本附件、签约方与经办部门、费用依据 |
+| 查验图册、进度汇报 | `officecli load_skill pptx` | 图片旁标注位置与问题、历次记录、交付影响与时间节点 |
+
 ## 固定原则
 
 融泽府后续所有 Word、Excel、PowerPoint 文件，默认先用本仓库的 OfficeCLI 工作流处理。

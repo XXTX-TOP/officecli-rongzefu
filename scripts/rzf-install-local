@@ -30,7 +30,21 @@ MSG
 fi
 
 cd "$repo_root"
-./dev-install.sh
+OFFICECLI_INSTALL_DIR="$install_dir" ./dev-install.sh
+
+# Older Codex installations keep the umbrella skill and its format skills
+# together. Refresh existing entrypoints when activating the user-local build.
+legacy_skill_dir="${CODEX_HOME:-$HOME/.codex}/skills/officecli"
+if [[ "$install_dir" == "$HOME/.local/bin" && -f "$legacy_skill_dir/SKILL.md" ]]; then
+  for source in SKILL.md skills/*/SKILL.md; do
+    target="$legacy_skill_dir/$source"
+    if [[ -f "$target" && ! "$source" -ef "$target" ]] && ! cmp -s "$source" "$target"; then
+      staged=$(mktemp "${target}.XXXXXX")
+      install -m 644 "$source" "$staged"
+      mv -f "$staged" "$target"
+    fi
+  done
+fi
 
 "$install_dir/officecli" --version
 echo "Rongzefu OfficeCLI installed at $install_dir/officecli"

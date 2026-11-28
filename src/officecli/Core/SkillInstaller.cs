@@ -41,6 +41,7 @@ internal static class SkillInstaller
     {
         ["pptx"]            = "officecli-pptx",
         ["word"]            = "officecli-docx",
+        ["word-form"]       = "officecli-word-form",
         ["excel"]           = "officecli-xlsx",
         ["morph-ppt"]       = "morph-ppt",
         ["morph-ppt-3d"]    = "morph-ppt-3d",

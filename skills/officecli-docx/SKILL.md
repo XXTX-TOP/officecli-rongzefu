@@ -5,9 +5,15 @@ description: "Use this skill any time a .docx file is involved -- as input, outp
 
 # OfficeCLI DOCX Skill
 
+## 物业函件与业主装修手册
+
+- 对外函件逐项核对主送、合同主体、点位、金额和附件。费用写明合同、计量或签认依据。未确定的承担方和金额列为待确认。内部估算、讨论记录、工具检查结果留在底稿。
+- 业主装修手册按原稿逐条核对禁止事项、原因、适用户型及设计图号。区分合同签约方、项目经办部门与专业审查方。向业主说明其办理步骤和应提交的资料，内部流转另行记录。
+- 签收页注明手册版本、实际页数、附件和交付方式。业主及施工单位各自填写完整签收、实际阅读情况、重点风险告知及疑问。保留说明、未解决事项、签名日期和各方留存栏。追加签收页后核对原正文与附件，再打开定稿检查末页签署空间。
+
 ## Setup
 
-If `officecli` is missing:
+For the Rongzefu fork on macOS or Linux, run `scripts/rzf-install-local` in its checkout. For upstream OfficeCLI:
 
 - **macOS / Linux**: `curl -fsSL https://d.officecli.ai/install.sh | bash`
 - **Windows (PowerShell)**: `irm https://d.officecli.ai/install.ps1 | iex`

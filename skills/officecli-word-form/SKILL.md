@@ -7,9 +7,13 @@ description: "Use this skill to create fillable Word forms (.docx) with real Con
 
 **This skill is INDEPENDENT, not a scene layer on docx.** A form's payload — `<w:sdt>` controls, `<w:ffData>` legacy fields, `<w:fldChar>` mail-merge, `documentProtection` — is a distinct element class from docx's paragraph/heading/style primitives. Its QA is different too: docx's Delivery Gate cares about visual layout and live PAGE fields, this skill's cares about data plumbing (protection enforced / alias+tag / items injected / name ≤ 20 / no underscore anti-pattern). **Reverse handoff:** if the user's document has no fillable fields (report, letter, memo, thesis, proposal), route to `officecli-docx` or a docx scene skill — don't use this one.
 
+## 装修手册签收表
+
+将完整签收、阅读情况、重点风险提示分别设为独立字段，保留未读完、疑问和说明记录。业主或授权代理人与施工单位分别确认，物业经办人记录实际交付的版本、附件、份数、日期和留存去向。打印及电子版均按实际填写流程核对勾选、签署和续页位置。
+
 ## BEFORE YOU START (CRITICAL)
 
-**If `officecli` is not installed:**
+For the Rongzefu fork on macOS or Linux, run `scripts/rzf-install-local` from its checkout. For upstream OfficeCLI:
 
 `macOS / Linux`
 

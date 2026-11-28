@@ -5,9 +5,15 @@ description: "Use this skill any time a .xlsx file is involved -- as input, outp
 
 # OfficeCLI XLSX Skill
 
+## 物业查验照片与复测台账
+
+- 每条明细保留来源文件、工作表、原表行号、实际点位与原图对应关系。拆分一行中的多项问题时沿用来源标识。相同照片和重复到场记录注明关联，分别统计原始记录数、问题出现次数、确认点位数和当前未销项数。
+- 生成可筛选总表和所需分类分表。重新打开保存后的文件，逐行核对图片及其位置，核对各分类与总表的编号、数量和状态。缺图、楼栋冲突、具体梯号不清分别标注待核，保留原记录。
+- 五方对讲按实际梯号记录呼叫响应、值守应答、双向通话和来电位置显示。保留测试日期、异常表现、整改反馈、复测日期、复测结果及佐证。仅有整改回复时登记待复测，复测通过且证据齐备后销项。按钮缺失单列，复查次数和实际缺件数量分别统计。
+
 ## Setup
 
-If `officecli` is missing:
+For the Rongzefu fork on macOS or Linux, run `scripts/rzf-install-local` in its checkout. For upstream OfficeCLI:
 
 - **macOS / Linux**: `curl -fsSL https://d.officecli.ai/install.sh | bash`
 - **Windows (PowerShell)**: `irm https://d.officecli.ai/install.ps1 | iex`

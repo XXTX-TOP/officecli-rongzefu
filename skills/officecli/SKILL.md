@@ -9,17 +9,7 @@ AI-friendly CLI for .docx, .xlsx, .pptx. Single binary, no dependencies, no Offi
 
 ## Install
 
-If `officecli` is not installed:
-
-```bash
-# macOS / Linux
-curl -fsSL https://d.officecli.ai/install.sh | bash
-
-# Windows (PowerShell)
-irm https://d.officecli.ai/install.ps1 | iex
-```
-
-Verify with `officecli --version`. If still not found after install, open a new terminal.
+For this Rongzefu fork on macOS or Linux, run `scripts/rzf-install-local` from the fork checkout. Check `command -v officecli` and `officecli --version` for the active path and the `-rzf.` build identifier.
 
 ---
 
@@ -36,6 +26,7 @@ When working in the Rongzefu fork, treat real project artifacts and QA logs as p
 - Run `scripts/rzf-office-qa <file>` after checking or generating a real `.docx`, `.xlsx`, or `.pptx` from `/Users/xiongshijie/Documents/融泽府问题汇总`.
 - Start maintenance from `scripts/rzf-summarize-issues --print` or `.officecli-rzf/issue-summary.md`, not from ad hoc file guesses.
 - Use `Automated Improvement Plan` to route logged writing problems into QA coverage, OfficeCLI source, Rongzefu generators, QA profile, or human review.
+- For photo ledgers and reinspection, load the Excel skill. For owner handbooks, receipts and external letters, use the Word skill. For inspection photo briefings, load the PowerPoint skill. Reopen the saved deliverable and verify the evidence against its source before reporting delivery.
 - Apply `docs/rongzefu/document-writing-correction-scope.md` to document-quality fixes, including structure, evidence, responsibility, standards, closure, tone, ledgers, cross-file linkage, training, risk, layout, and version control.
 - Read `Current Actionable Clusters` before drilling into `Current actionable files`, so same-signal failures are treated as one repair lane instead of several unrelated bugs.
 - Use `Current actionable files` for the current fix queue, `Historical Regeneration Candidates` for old stable `fail-validation` outputs that should be regenerated first, and `Recent Unlogged Office Files` / `Recent Unlogged Backlog` to catch Rongzefu artifacts that never entered QA after excluding backup, scratch, and clearly non-Rongzefu project outputs.
@@ -412,6 +403,7 @@ officecli add-part <file> <parent>                   # create new document part 
 | Name | When to use |
 |------|-------------|
 | `word` | Reports, letters, memos, proposals, generic documents |
+| `word-form` | Fillable forms, handbook receipts, signature fields and checkboxes |
 | `academic-paper` | Journal / conference / thesis: APA / Chicago / IEEE / MLA citations, equations, SEQ + PAGEREF cross-refs, multi-column journal layout, bibliography. NOT for business reports or letters (route those to `word`) |
 
 ### PowerPoint (.pptx)
