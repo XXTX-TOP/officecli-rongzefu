@@ -5,7 +5,7 @@
     <TargetFramework>net10.0</TargetFramework>
     <RootNamespace>OfficeCli</RootNamespace>
     <AssemblyName>officecli</AssemblyName>
-    <Version>1.0.116-rzf.20261205</Version>
+    <Version>1.0.116-rzf.20261205.1</Version>
     <Authors>goworm</Authors>
     <Company>OfficeCLI</Company>
     <Copyright>Copyright © 2026 OfficeCLI (https://OfficeCLI.AI)</Copyright>
@@ -24,6 +24,7 @@
   </ItemGroup>
 
   <ItemGroup>
+    <EmbeddedResource Include="../../integrations/excel/project_ledger.py" LogicalName="integration.project_ledger.py" />
     <EmbeddedResource Include="../../integrations/excel/sheet_diff.py" LogicalName="integration.sheet_diff.py" />
     <EmbeddedResource Include="../../integrations/ppt/deck.py" LogicalName="integration.deck.py" />
     <EmbeddedResource Include="Resources/preview.css" />

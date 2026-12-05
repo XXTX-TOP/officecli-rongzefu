@@ -1,0 +1,96 @@
+# 跨项目 Office 工作助手
+
+插件在 Codex 中显示为 **项目 Office 工作助手**。它调用本机 OfficeCLI，在当前资料所属的项目内工作。普通读写、生成提纲式 PPT 和文件检查可以直接使用。经常复用项目模板时，再登记项目配置。
+
+## 安装
+
+在 macOS 或 Linux 安装本仓库的命令行和本地引擎，然后使用 Codex 插件管理命令注册此仓库并启用插件。已有引擎的机器可直接更新本地构建。
+
+```sh
+scripts/rzf-install-engines
+scripts/rzf-install-local
+codex plugin marketplace add .
+codex plugin add project-office@xxtx-office
+```
+
+从另一个项目打开 Codex 后，可用“项目 Office 工作助手”处理该目录的材料。技能调用 `officecli`，命令行程序需在 PATH 中。也可将已克隆仓库的绝对路径传给 `marketplace add`。
+
+## 项目名称和模板
+
+以下命令假设当前目录是已有的项目资料目录。初始化只创建 `.office-project.json`，已存在的配置会保留。子目录继承最近一层配置，嵌套的独立项目可以有自己的配置。
+
+```sh
+officecli project init --name "示例园区" --alias "园区一期"
+officecli project show --json
+```
+
+在配置的 `templates` 中登记原版 Office 模板，路径相对于配置文件。别名供识读历史材料使用，`name` 是模板使用的正式名称。项目文件、常用字段和成稿保存在用户选择的目录中。
+
+```json
+{
+  "version": 1,
+  "name": "示例园区",
+  "aliases": ["园区一期"],
+  "defaults": {"编制部门": "运营部"},
+  "templates": {
+    "工作函": "模板/工作函.docx",
+    "月报": "模板/月报.pptx",
+    "费用汇总": "模板/费用汇总.xlsx"
+  }
+}
+```
+
+在模板正文、表格或页眉中填写 `{{project.name}}`、`{{编制部门}}`、`{{事项}}` 等文字占位符。将本次内容保存到 `字段.json`，例如 `{"事项":"请核实本期抄表记录"}`。同名业务字段以本次数据为准，项目正式名由选定配置提供。Excel 模板的文字占位符填为文本，测算所需的数值使用 Excel 数值写入工具维护。
+
+```sh
+officecli project render 工作函 --data 字段.json --out 工作函_复核稿.docx
+officecli project check 工作函_复核稿.docx --json
+```
+
+从资料目录以外运行时，`render` 从数据文件的位置查找配置，`check` 从成稿的位置查找。可以用 `--dir` 明确选择项目。模板渲染先检查保存副本；有未填字段、结构错误或 Excel 已记录的错误值时，会指出问题，原模板及已有文件均会保留。
+
+## 台账和照片
+
+`project ledger` 读取带表头的 UTF-8 CSV 或 TSV。以下明细可保存为 `明细.csv`；准备同目录下的 `照片/一层门厅.jpg` 后即可运行。
+
+```csv
+编号,专业,位置,状态,照片
+001,土建,一层门厅,待复测,照片/一层门厅.jpg
+002,机电,设备房,待核,
+```
+
+```sh
+officecli project ledger 明细.csv --group 专业 --photo-column 照片 --out 现场台账.xlsx
+officecli project check 现场台账.xlsx --json
+```
+
+总表和分类分表各自带筛选、冻结表头与源记录行。源记录行从表头为 1 的逻辑记录开始编号，包含换行的引号字段仍算一条。CSV 内容按文本写入，保留前导零和原始标记。照片按单元格位置嵌入，原路径也保留。照片列或分组参数均可省略，适用于合同跟踪、培训记录和运营工单。已有原图、样式或公式的 XLSX 使用副本编辑工作流；`project check` 可直接读取该工作簿。
+
+## 可编辑汇报图表
+
+将下面的提纲保存为 `汇报.json`。类别、系列名称与取值会写入 PowerPoint 原生图表及其嵌入式工作簿，后续可以在 PowerPoint 中选择“编辑数据”。`column` 表示柱形图，`bar` 表示条形图，`line` 表示折线图；`null` 表示缺少观测值。
+
+```json
+{"slides":[{"title":"每周复测记录","chart":{"type":"column","categories":["第一周","第二周"],"series":[{"name":"完成复测","values":[12,18]},{"name":"待复测","values":[5,null]}]},"notes":"样例数据，用于演示两周的记录口径。"}]}
+```
+
+```sh
+officecli deck 汇报.json --out 周报.pptx
+officecli project check 周报.pptx --json
+```
+
+## 怎样读检查结果
+
+- Word 给出正文段落、表格及绘图数量，并在正文、页眉页脚、脚注尾注和批注中定位残留模板字段。要核对分页或导出打印样本，使用 `view 文件.docx layout` 或 `view 文件.docx pdf --render foffice`。
+- Excel 逐表列出公式数、缺缓存单元格、原生表及筛选状态。独立图片给出起始行列，绝对定位的图片保留空行列。错误值附单元格地址；缺少缓存是复算线索。图片锚点仅证明文件内的位置，原图内容和实际点位需与来源比对。
+- PPT 按实际演示顺序列出各页的图片、表格、图表和讲稿状态。整页图片算一张图，原生图表按图表对象统计。字号、遮挡与图文对应情况结合实际渲染复核。
+- `check` 读取已保存的文件，不写项目日志。命令成功表示所列结构和字段检查通过，审批、收发、整改及验收状态按业务证据记录。
+
+## 参考的公开方法
+
+| 来源 | 在本版的应用 |
+| --- | --- |
+| [python-docx-template](https://docxtpl.readthedocs.io/en/stable/) | 在既有 Office 模板里定义字段，用结构化数据生成副本。本版复用 OfficeCLI 自身的合并器。 |
+| [XlsxWriter 工作表](https://xlsxwriter.readthedocs.io/working_with_tables.html) 与[图片定位](https://xlsxwriter.readthedocs.io/working_with_object_positioning.html) | 在新建 Excel 中使用原生筛选表、指定照片行高、将图片锚定到来源记录，并在保存后读回。 |
+| [python-pptx 图表](https://python-pptx.readthedocs.io/en/latest/user/charts.html) | 把类别和命名系列写为原生图表及嵌入工作簿。 |
+| [Anthropic 的 Office 技能目录](https://github.com/anthropics/skills/tree/main/skills) | 采用按格式选择生成或修订方式、复核公式、渲染后检查版面的做法。 |

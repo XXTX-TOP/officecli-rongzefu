@@ -8,6 +8,8 @@ using DocumentFormat.OpenXml;
 using DocumentFormat.OpenXml.Packaging;
 using DocumentFormat.OpenXml.Spreadsheet;
 using DocumentFormat.OpenXml.Presentation;
+using S = DocumentFormat.OpenXml.Spreadsheet;
+using W = DocumentFormat.OpenXml.Wordprocessing;
 using Drawing = DocumentFormat.OpenXml.Drawing;
 
 namespace OfficeCli.Core;
@@ -172,7 +174,10 @@ internal static class TemplateMerger
                 Suggestion = "Add --force flag or remove the file first."
             };
 
-        File.Copy(templatePath, outputPath, overwrite: true);
+        File.Copy(templatePath, outputPath, overwrite: force);
+        var attributes = File.GetAttributes(outputPath);
+        if ((attributes & FileAttributes.ReadOnly) != 0)
+            File.SetAttributes(outputPath, attributes & ~FileAttributes.ReadOnly);
 
         var ext = Path.GetExtension(outputPath).ToLowerInvariant();
         return ext switch
@@ -232,20 +237,30 @@ internal static class TemplateMerger
         foreach (var (part, root) in allParts())
         {
             if (root == null) continue;
-            bool changed = false;
-            foreach (var t in root.Descendants<DocumentFormat.OpenXml.Wordprocessing.Text>())
+            int changes = 0;
+            foreach (var parent in root.Descendants<W.Run>().Select(r => r.Parent!).Distinct())
             {
-                var original = t.Text ?? "";
-                if (original.Length == 0 || !original.Contains("{{")) continue;
-                var replaced = SinglePassReplace(original, data, out var matched, usedKeys, bumpReplacements);
-                if (matched && replaced != original)
+                var group = new List<OpenXmlLeafTextElement>();
+                foreach (var child in parent.ChildElements)
                 {
-                    t.Text = replaced;
-                    t.Space = DocumentFormat.OpenXml.SpaceProcessingModeValues.Preserve;
-                    changed = true;
+                    if (child is not W.Run run)
+                    {
+                        changes += ReplaceTextGroup(group, data, usedKeys);
+                        continue;
+                    }
+                    foreach (var element in run.ChildElements)
+                    {
+                        if (element is W.Text text) group.Add(text);
+                        else if (element is not W.RunProperties) changes += ReplaceTextGroup(group, data, usedKeys);
+                    }
                 }
+                changes += ReplaceTextGroup(group, data, usedKeys);
             }
-            if (changed) root.Save();
+            if (changes != 0)
+            {
+                bumpReplacements(changes);
+                root.Save();
+            }
         }
     }
 
@@ -280,6 +295,39 @@ internal static class TemplateMerger
         if (localCount > 0) bumpReplacements?.Invoke(localCount);
         matched = localCount > 0;
         return result;
+    }
+
+    // Replace from the end so original offsets stay valid. Keep other runs and their
+    // formatting, including hyperlinks; callers split groups at non-text boundaries.
+    private static int ReplaceTextGroup(List<OpenXmlLeafTextElement> nodes, Dictionary<string, string> data, HashSet<string> used)
+    {
+        if (nodes.Count == 0) return 0;
+        var text = string.Concat(nodes.Select(n => n.Text));
+        int count = 0;
+        if (text.Contains("{{", StringComparison.Ordinal))
+        {
+            var starts = new int[nodes.Count + 1];
+            for (int i = 0; i < nodes.Count; i++) starts[i + 1] = starts[i] + nodes[i].Text.Length;
+            foreach (Match m in PlaceholderPattern.Matches(text).Reverse())
+            {
+                var key = m.Groups[1].Value;
+                if (!data.TryGetValue(key, out var value)) continue;
+                var first = Array.FindLastIndex(starts, offset => offset <= m.Index);
+                var last = Array.FindLastIndex(starts, offset => offset < m.Index + m.Length);
+                var tail = nodes[last].Text[(m.Index + m.Length - starts[last])..];
+                if (first != last) nodes[last].Text = tail;
+                for (int i = first + 1; i < last; i++) nodes[i].Text = "";
+                nodes[first].Text = nodes[first].Text[..(m.Index - starts[first])] + value + (first == last ? tail : "");
+                if (nodes[first] is W.Text firstText) firstText.Space = SpaceProcessingModeValues.Preserve;
+                if (nodes[last] is W.Text lastText) lastText.Space = SpaceProcessingModeValues.Preserve;
+                if (nodes[first] is S.Text firstCell) firstCell.Space = SpaceProcessingModeValues.Preserve;
+                if (nodes[last] is S.Text lastCell) lastCell.Space = SpaceProcessingModeValues.Preserve;
+                used.Add(key);
+                count++;
+            }
+        }
+        nodes.Clear();
+        return count;
     }
 
     private static List<string> ScanUnresolvedDocx(string filePath)
@@ -348,8 +396,28 @@ internal static class TemplateMerger
             {
                 foreach (var cell in row.Elements<Cell>())
                 {
+                    if (cell.CellFormula != null) continue;
                     var cellText = GetCellText(cell, sst);
                     if (string.IsNullOrEmpty(cellText) || !cellText.Contains("{{")) continue;
+
+                    OpenXmlElement? rich = cell.InlineString;
+                    if (cell.DataType?.Value == CellValues.SharedString && int.TryParse(cell.CellValue?.Text, out var index))
+                        rich = sst?.Elements<SharedStringItem>().ElementAtOrDefault(index);
+                    if (rich?.Elements<S.Run>().Any() == true)
+                    {
+                        // A shared string can serve other cells. Edit a local formatted copy.
+                        var inline = new InlineString(rich.ChildElements.Select(e => e.CloneNode(true)));
+                        var runs = inline.Elements<S.Run>().Select(r => r.Text).OfType<OpenXmlLeafTextElement>().ToList();
+                        int n = ReplaceTextGroup(runs, data, usedKeys);
+                        if (n != 0)
+                        {
+                            cell.CellValue = null;
+                            cell.DataType = CellValues.InlineString;
+                            cell.InlineString = inline;
+                            totalReplacements += n;
+                        }
+                        continue;
+                    }
 
                     var newText = SinglePassReplace(cellText, data, out _, usedKeys, count => totalReplacements += count);
 
@@ -438,31 +506,14 @@ internal static class TemplateMerger
 
         foreach (var slidePart in presentationPart.SlideParts)
         {
-            // Process shapes on slide
-            var shapeTree = slidePart.Slide?.CommonSlideData?.ShapeTree;
-            if (shapeTree != null)
+            foreach (var paragraph in slidePart.Slide?.Descendants<Drawing.Paragraph>() ?? [])
+                totalReplacements += ReplaceInParagraph(paragraph, data, usedKeys);
+            if (slidePart.NotesSlidePart?.NotesSlide is {} notes)
             {
-                foreach (var shape in shapeTree.Elements<Shape>())
-                {
-                    totalReplacements += ReplaceInTextBody(shape.TextBody, data, usedKeys);
-                }
+                foreach (var paragraph in notes.Descendants<Drawing.Paragraph>())
+                    totalReplacements += ReplaceInParagraph(paragraph, data, usedKeys);
+                notes.Save();
             }
-
-            // Process notes
-            var notesPart = slidePart.NotesSlidePart;
-            if (notesPart != null)
-            {
-                var notesShapeTree = notesPart.NotesSlide?.CommonSlideData?.ShapeTree;
-                if (notesShapeTree != null)
-                {
-                    foreach (var shape in notesShapeTree.Elements<Shape>())
-                    {
-                        totalReplacements += ReplaceInTextBody(shape.TextBody, data, usedKeys);
-                    }
-                }
-                notesPart.NotesSlide?.Save();
-            }
-
             slidePart.Slide?.Save();
         }
 
@@ -472,96 +523,31 @@ internal static class TemplateMerger
         return new MergeResult(totalReplacements, unresolved, usedKeys.ToList());
     }
 
-    private static int ReplaceInTextBody(OpenXmlElement? textBody, Dictionary<string, string> data, HashSet<string> usedKeys)
-    {
-        if (textBody == null) return 0;
-        int replacements = 0;
-
-        foreach (var para in textBody.Elements<Drawing.Paragraph>())
-        {
-            replacements += ReplaceInParagraph(para, data, usedKeys);
-        }
-
-        return replacements;
-    }
-
-    /// <summary>
-    /// Replace placeholders in a Drawing.Paragraph. Handles text split across multiple runs
-    /// by concatenating run text, finding placeholders, and rebuilding runs.
-    /// </summary>
     private static int ReplaceInParagraph(Drawing.Paragraph para, Dictionary<string, string> data, HashSet<string> usedKeys)
     {
-        var runs = para.Elements<Drawing.Run>().ToList();
-        if (runs.Count == 0) return 0;
-
-        // Concatenate all run text
-        var fullText = string.Concat(runs.Select(r => r.Text?.Text ?? ""));
-        if (!fullText.Contains("{{")) return 0;
-
-        int replacements = 0;
-        var newText = SinglePassReplace(fullText, data, out _, usedKeys, count => replacements += count);
-
-        if (replacements == 0) return 0;
-
-        // Replace: keep first run with new text and its formatting, remove the rest
-        var firstRun = runs[0];
-        if (firstRun.Text == null)
-            firstRun.Text = new Drawing.Text(newText);
-        else
-            firstRun.Text.Text = newText;
-
-        // Remove remaining runs
-        for (int i = 1; i < runs.Count; i++)
+        int count = 0;
+        var group = new List<OpenXmlLeafTextElement>();
+        foreach (var child in para.ChildElements)
         {
-            runs[i].Remove();
+            if (child is Drawing.Run { Text: {} text }) group.Add(text);
+            else count += ReplaceTextGroup(group, data, usedKeys);
         }
-
-        return replacements;
+        return count + ReplaceTextGroup(group, data, usedKeys);
     }
 
     private static List<string> ScanUnresolvedPptx(PresentationDocument doc)
     {
         var unresolved = new HashSet<string>();
-        var presentationPart = doc.PresentationPart;
-        if (presentationPart == null) return unresolved.ToList();
-
-        foreach (var slidePart in presentationPart.SlideParts)
+        foreach (var slide in doc.PresentationPart!.SlideParts)
         {
-            var shapeTree = slidePart.Slide?.CommonSlideData?.ShapeTree;
-            if (shapeTree != null)
+            foreach (var root in new OpenXmlElement?[] { slide.Slide, slide.NotesSlidePart?.NotesSlide })
             {
-                foreach (var shape in shapeTree.Elements<Shape>())
-                {
-                    ScanTextBody(shape.TextBody, unresolved);
-                }
-            }
-
-            var notesPart = slidePart.NotesSlidePart;
-            if (notesPart != null)
-            {
-                var notesShapeTree = notesPart.NotesSlide?.CommonSlideData?.ShapeTree;
-                if (notesShapeTree != null)
-                {
-                    foreach (var shape in notesShapeTree.Elements<Shape>())
-                    {
-                        ScanTextBody(shape.TextBody, unresolved);
-                    }
-                }
+                if (root == null) continue;
+                foreach (var para in root.Descendants<Drawing.Paragraph>())
+                    foreach (Match m in PlaceholderPattern.Matches(para.InnerText))
+                        unresolved.Add(m.Groups[1].Value);
             }
         }
-
         return unresolved.OrderBy(x => x).ToList();
-    }
-
-    private static void ScanTextBody(OpenXmlElement? textBody, HashSet<string> unresolved)
-    {
-        if (textBody == null) return;
-
-        foreach (var para in textBody.Elements<Drawing.Paragraph>())
-        {
-            var text = string.Concat(para.Elements<Drawing.Run>().Select(r => r.Text?.Text ?? ""));
-            foreach (Match match in PlaceholderPattern.Matches(text))
-                unresolved.Add(match.Groups[1].Value);
-        }
     }
 }

@@ -23,9 +23,13 @@ For this Rongzefu fork on macOS or Linux, run `scripts/rzf-install-local` from t
 
 For a saved DOCX use `view FILE layout` for pagination, `--compare REVISED` for page changes and `view FILE pdf --render foffice` for a PDF. Compare spreadsheet data using `officecli diff BEFORE AFTER`. Start the extended Excel tool server with `officecli mcp excel --allow-dir DIR`. Build an editable presentation from a reviewed slide outline with `officecli deck OUTLINE.json --out REPORT.pptx`. Install the local runtimes with `scripts/rzf-install-engines`.
 
+## Working across projects
+
+Use `officecli project show --dir INPUT_DIRECTORY --json` to identify the nearest project profile. Unconfigured folders use the general Word, Excel and PowerPoint workflows. Isolate project names, templates, recipients, cut-off dates and evidence across clients. For a named template use `project render`; for a CSV/TSV photo ledger use `project ledger`; for a saved file use `project check`. These commands and the installed project-office plugin can be used from outside this checkout.
+
 ## Rongzefu Workflow
 
-When working in the Rongzefu fork, treat real project artifacts and QA logs as part of the same loop:
+Only apply this section when the task concerns Rongzefu project materials or maintenance of its historical QA records:
 
 - Run `scripts/rzf-office-qa <file>` after checking or generating a real `.docx`, `.xlsx`, or `.pptx` from `/Users/xiongshijie/Documents/融泽府问题汇总`.
 - Start maintenance from `scripts/rzf-summarize-issues --print` or `.officecli-rzf/issue-summary.md`, not from ad hoc file guesses.

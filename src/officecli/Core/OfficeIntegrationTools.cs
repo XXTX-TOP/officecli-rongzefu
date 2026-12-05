@@ -18,13 +18,14 @@ internal static class OfficeIntegrationTools
         return File.Exists(path) ? path : exe;
     }
 
-    public static int Run(string executable, IEnumerable<string> args)
+    public static int Run(string executable, IEnumerable<string> args, Action<string>? captureError = null)
     {
-        var start = new ProcessStartInfo(Executable(executable)) { UseShellExecute = false };
+        var start = new ProcessStartInfo(Executable(executable)) { UseShellExecute = false, RedirectStandardError = captureError != null };
         foreach (var arg in args) start.ArgumentList.Add(arg);
         try
         {
             using var process = Process.Start(start) ?? throw new IOException($"Cannot start {executable}");
+            if (captureError != null) captureError(process.StandardError.ReadToEnd());
             process.WaitForExit();
             return process.ExitCode;
         }
@@ -35,11 +36,11 @@ internal static class OfficeIntegrationTools
         }
     }
 
-    public static int RunScript(string resource, List<string> args)
+    public static int RunScript(string resource, List<string> args, Action<string>? captureError = null)
     {
         using var stream = typeof(OfficeIntegrationTools).Assembly.GetManifestResourceStream(resource)
             ?? throw new InvalidDataException($"Missing embedded resource: {resource}");
         using var reader = new StreamReader(stream);
-        return Run("python3", ["-X", "utf8", "-c", reader.ReadToEnd(), ..args]);
+        return Run("python3", ["-X", "utf8", "-c", reader.ReadToEnd(), ..args], captureError);
     }
 }

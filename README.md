@@ -1,10 +1,21 @@
-# OfficeCLI Rongzefu
+# 项目 Office 工作助手
 
-这是 `XXTX-TOP` 账号下专门为融泽府项目维护的 OfficeCLI 分支。它不是上游通用 README 的镜像，而是用来沉淀你自己的 Office 文件处理方式：函件、整改台账、巡检表、照片水印 Excel、汇报 PPT 和交付前质量检查，都要逐步变成可复用的工具链。
+这是 XXTX-TOP 维护的跨项目 OfficeCLI 和 Codex 插件。每个项目可以单独保留正式名称、别名、Word 信纸、Excel 台账和 PowerPoint 模板。已有的融泽府专用脚本与历史检查记录继续用于该项目。
+
+## 在不同项目中使用
+
+安装并启用插件后可以直接说“用这个项目的信纸起草函件”“按专业把原始照片整理成台账”“把两期数据做成可编辑的汇报图”。初次安装命令、项目设置和可运行示例见[跨项目使用说明](docs/project-office.md)。
+
+| 场景 | 命令 |
+| --- | --- |
+| 查看文件夹使用哪个项目 | `officecli project show --dir 项目目录 --json` |
+| 用登记的模板生成新的 Word、Excel 或 PPT | `officecli project render 函件 --dir 项目目录 --data 字段.json --out 新函件.docx` |
+| 从明细做带原始行号、分类分表及照片的台账 | `officecli project ledger 记录.csv --group 专业 --photo-column 照片 --out 台账.xlsx` |
+| 对照保存后的结构、模板字段、公式或图片锚点 | `officecli project check 成稿.xlsx --json` |
 
 ## 当前分支版本
 
-`1.0.116-rzf.20261205` 基于本仓库的 OfficeCLI 源码。进入本仓库执行 `scripts/rzf-install-local`，再用 `command -v officecli` 和 `officecli --version` 核对活动版本。融泽府构建通过此仓库更新，保留项目校验修复及内嵌技能。
+`1.0.116-rzf.20261205.1` 基于本仓库的 OfficeCLI 源码。进入本仓库执行 `scripts/rzf-install-local`，再用 `command -v officecli` 和 `officecli --version` 核对活动版本。融泽府构建通过此仓库更新，保留项目校验修复及内嵌技能。
 
 | 工作场景 | 查看内嵌规则 | 本版核对内容 |
 | --- | --- | --- |
@@ -48,9 +59,9 @@ PPT 借鉴 [LandPPT 的结构化内容与版式匹配](https://github.com/sligte
 
 按照 [Codex PPT Skill 的工程目录约定](https://github.com/ningzimu/codex-ppt-skill)，`officecli deck 项目目录 --out 视觉汇报.pptx` 读取 `origin_image/slide_01.png` 等已定稿页面，按数字顺序组装，并将 `speech.md` 中 `## Slide 1: 标题` 或 `## 第1页：标题` 下的讲稿写入对应页的演讲者备注。支持 PNG、JPEG、GIF 和 BMP，忽略样张及草稿文件。首图为 4∶3 时采用 4∶3，否则使用 16∶9。图片等比居中，页码必须连续。单页图片中的文字随整图编辑。JSON 提纲也可以加入 `{"layout":"full-image","title":"交付流程","image":"流程图.png","notes":"说明流程节点。"}`，与原生可编辑表格混排。图像生成和样张校对由 Codex 按内嵌 PPT 技能完成，组装命令只读取本地定稿。
 
-安装后可使用引擎环境检查这些入口。在 macOS 或 Linux 的默认安装目录下运行 `~/.local/share/officecli-rzf/engines/bin/python integrations/tests/test_cli.py -v`。测试会在临时目录中创建样例，重新打开生成的文件并核对结果。
+安装后可使用引擎环境检查这些入口。在 macOS 或 Linux 的默认安装目录下运行 `~/.local/share/officecli-rzf/engines/bin/python -m unittest discover -s integrations/tests -v`。测试会在临时目录中创建样例，重新打开生成的文件并核对结果。
 
-## 固定原则
+## 融泽府项目的维护规则
 
 融泽府后续所有 Word、Excel、PowerPoint 文件，默认先用本仓库的 OfficeCLI 工作流处理。
 

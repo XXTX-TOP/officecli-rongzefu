@@ -133,6 +133,7 @@ static partial class CommandBuilder
         rootCommand.Add(BuildViewCommand(jsonOption));
         rootCommand.Add(BuildDiffCommand(jsonOption));
         rootCommand.Add(BuildDeckCommand(jsonOption));
+        rootCommand.Add(BuildProjectCommand(jsonOption));
         rootCommand.Add(BuildGetCommand(jsonOption));
         rootCommand.Add(BuildQueryCommand(jsonOption));
         rootCommand.Add(BuildSetCommand(jsonOption));

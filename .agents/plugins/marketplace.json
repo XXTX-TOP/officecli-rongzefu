@@ -1,0 +1,12 @@
+{
+  "name": "xxtx-office",
+  "interface": {"displayName": "XXTX 项目办公工具"},
+  "plugins": [
+    {
+      "name": "project-office",
+      "source": {"source": "local", "path": "./plugins/project-office"},
+      "policy": {"installation": "AVAILABLE", "authentication": "ON_INSTALL"},
+      "category": "Productivity"
+    }
+  ]
+}

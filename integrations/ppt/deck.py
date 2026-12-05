@@ -2,6 +2,7 @@
 
 import argparse
 import json
+import math
 import os
 import re
 import sys
@@ -11,7 +12,9 @@ from pathlib import Path
 
 from PIL import Image
 from pptx import Presentation
+from pptx.chart.data import CategoryChartData
 from pptx.dml.color import RGBColor
+from pptx.enum.chart import XL_CHART_TYPE, XL_LEGEND_POSITION, XL_MARKER_STYLE
 from pptx.enum.text import MSO_ANCHOR, MSO_AUTO_SIZE
 from pptx.oxml.xmlchemy import OxmlElement
 from pptx.util import Inches, Pt
@@ -107,6 +110,59 @@ def image_project(folder):
     ]
 
 
+def add_chart(slide, spec):
+    types = {
+        "column": XL_CHART_TYPE.COLUMN_CLUSTERED,
+        "bar": XL_CHART_TYPE.BAR_CLUSTERED,
+        "line": XL_CHART_TYPE.LINE_MARKERS,
+    }
+    if not isinstance(spec, dict) or set(spec) - {"type", "categories", "series"}:
+        raise ValueError("chart accepts type, categories and series")
+    kind = spec.get("type", "column")
+    labels = spec.get("categories")
+    if (
+        kind not in types
+        or not isinstance(labels, list)
+        or not labels
+        or not all(isinstance(label, str) and label.strip() for label in labels)
+    ):
+        raise ValueError("chart needs column, bar or line and nonempty category labels")
+    series = spec.get("series")
+    if not isinstance(series, list) or not series:
+        raise ValueError("chart needs at least one data series")
+    data = CategoryChartData()
+    data.categories = labels
+    for item in series:
+        title = string(item, "name", True)
+        values = item.get("values")
+        if (
+            not isinstance(values, list)
+            or len(values) != len(labels)
+            or not all(
+                v is None or (type(v) in (int, float) and math.isfinite(v))
+                for v in values
+            )
+        ):
+            raise ValueError(
+                f"Series {title} needs one finite number or null per category"
+            )
+        data.add_series(title, values)
+    chart = slide.shapes.add_chart(
+        types[kind], Inches(0.7), Inches(1.4), Inches(11.9), Inches(5.6), data
+    ).chart
+    chart.has_legend = len(series) > 1
+    if chart.has_legend:
+        chart.legend.position = XL_LEGEND_POSITION.BOTTOM
+        chart.legend.include_in_layout = False
+    if kind == "line":
+        # Isolated observations on either side of a missing value still need a visible point.
+        for series in chart.series:
+            series.marker.style = XL_MARKER_STYLE.CIRCLE
+            series.marker.size = 6
+            series.smooth = False
+    chart.value_axis.has_major_gridlines = True
+
+
 def render_slide(prs, item, root):
     if not isinstance(item, dict):
         raise TypeError("Expected a slide object")
@@ -117,6 +173,7 @@ def render_slide(prs, item, root):
         "image",
         "caption",
         "table",
+        "chart",
         "points",
         "layout",
     }
@@ -129,6 +186,7 @@ def render_slide(prs, item, root):
     caption = string(item, "caption")
     points = item.get("points", [])
     table = item.get("table")
+    chart = item.get("chart")
     if not isinstance(points, list) or any(
         not isinstance(p, str) or not p.strip() for p in points
     ):
@@ -138,12 +196,21 @@ def render_slide(prs, item, root):
         if picture
         else "table"
         if table is not None
+        else "chart"
+        if chart is not None
         else "points"
         if points
         else "cover"
     )
     if kind == "full-image":
-        if not picture or points or caption or subtitle or table is not None:
+        if (
+            not picture
+            or points
+            or caption
+            or subtitle
+            or table is not None
+            or chart is not None
+        ):
             raise ValueError("full-image accepts title, image and notes")
         path = root / picture
         with Image.open(path) as image:
@@ -161,13 +228,15 @@ def render_slide(prs, item, root):
         if notes:
             slide.notes_slide.notes_text_frame.text = notes
         return
-    if kind not in {"cover", "points", "photo", "table"}:
+    if kind not in {"cover", "points", "photo", "table", "chart"}:
         raise ValueError(f"Unknown layout '{kind}'")
     if (
         picture
         and kind != "photo"
         or table is not None
         and kind != "table"
+        or chart is not None
+        and kind != "chart"
         or points
         and kind not in {"points", "photo"}
     ):
@@ -220,6 +289,8 @@ def render_slide(prs, item, root):
                     if lines(caption, 48) > 3:
                         raise ValueError("Caption exceeds three lines")
                     textbox(slide, 6.42, 5.85, 6.15, 1.0, caption, 15, "365764")
+        elif kind == "chart":
+            add_chart(slide, chart)
         elif kind == "table":
             if (
                 not isinstance(table, list)
