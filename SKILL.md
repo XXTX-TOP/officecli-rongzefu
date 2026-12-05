@@ -19,6 +19,10 @@ For this Rongzefu fork on macOS or Linux, run `scripts/rzf-install-local` from t
 
 **Before doc work, check Specialized Skills** (bottom of this file). Fundraising decks, academic papers, financial models, dashboards, and Morph animations need their own skill loaded first — `load_skill` once, then proceed.
 
+## Local integrations
+
+For a saved DOCX use `view FILE layout` for pagination, `--compare REVISED` for page changes and `view FILE pdf --render foffice` for a PDF. Compare spreadsheet data using `officecli diff BEFORE AFTER`. Start the extended Excel tool server with `officecli mcp excel --allow-dir DIR`. Build an editable presentation from a reviewed slide outline with `officecli deck OUTLINE.json --out REPORT.pptx`. Install the local runtimes with `scripts/rzf-install-engines`.
+
 ## Rongzefu Workflow
 
 When working in the Rongzefu fork, treat real project artifacts and QA logs as part of the same loop:

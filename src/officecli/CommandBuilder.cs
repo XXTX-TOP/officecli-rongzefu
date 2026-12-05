@@ -131,6 +131,8 @@ static partial class CommandBuilder
         var getMarksBc = BuildGetMarksCommand(jsonOption);  getMarksBc.Hidden = true; rootCommand.Add(getMarksBc);
         var gotoBc = BuildGotoCommand(jsonOption);          gotoBc.Hidden = true; rootCommand.Add(gotoBc);
         rootCommand.Add(BuildViewCommand(jsonOption));
+        rootCommand.Add(BuildDiffCommand(jsonOption));
+        rootCommand.Add(BuildDeckCommand(jsonOption));
         rootCommand.Add(BuildGetCommand(jsonOption));
         rootCommand.Add(BuildQueryCommand(jsonOption));
         rootCommand.Add(BuildSetCommand(jsonOption));

@@ -4,13 +4,51 @@
 
 ## 当前分支版本
 
-`1.0.116-rzf.20261128` 基于本仓库的 OfficeCLI 源码。进入本仓库执行 `scripts/rzf-install-local`，再用 `command -v officecli` 和 `officecli --version` 核对活动版本。融泽府构建通过此仓库更新，保留项目校验修复及内嵌技能。
+`1.0.116-rzf.20261205` 基于本仓库的 OfficeCLI 源码。进入本仓库执行 `scripts/rzf-install-local`，再用 `command -v officecli` 和 `officecli --version` 核对活动版本。融泽府构建通过此仓库更新，保留项目校验修复及内嵌技能。
 
 | 工作场景 | 查看内嵌规则 | 本版核对内容 |
 | --- | --- | --- |
 | 照片台账、五方对讲复测 | `officecli load_skill excel` | 原始行与原图、重复点位、实际通话、整改与复测佐证 |
 | 业主装修手册、函件、签收表 | `officecli load_skill word`、`officecli load_skill word-form` | 签收与阅读分项确认、版本附件、签约方与经办部门、费用依据 |
 | 查验图册、进度汇报 | `officecli load_skill pptx` | 图片旁标注位置与问题、历次记录、交付影响与时间节点 |
+
+## Word 排版、台账比较与可编辑汇报
+
+macOS / Linux 在本仓库运行 `scripts/rzf-install-engines` 安装本地引擎，再运行 `scripts/rzf-install-local` 构建 OfficeCLI。引擎安装需要 Python 3.11+。可用 `OFFICECLI_PYTHON` 指定解释器。Windows 可在虚拟环境中执行 `python -m pip install -r integrations/requirements.txt`，将 `OFFICECLI_TOOLS_BIN` 指向其 Scripts 目录，并用 `OFFICECLI_FOFFICE` 指向 F-Office v0.4.2 的 Windows 可执行文件。
+
+| 用途 | 命令示例 | 输出 |
+| --- | --- | --- |
+| 查看 Word 分页 | `officecli view 函件.docx layout --json` | 总页数、段落/表格地址及页码范围。可用 `--page 2-3` 或 `--at t1/r2/c1` 缩小范围 |
+| 比较两版签收页 | `officecli view 原稿.docx layout --compare 修订.docx --out 差异图 --json` | 新增、删除、变化的页码和变化区域。指定目录时输出局部 PNG |
+| 导出版式样本 | `officecli view 修订.docx pdf --render foffice --out 签收页.pdf` | 本地生成全页 PDF，目标文件须为新路径 |
+| 把分页结果写入项目 QA | `scripts/rzf-office-qa 函件.docx --layout --json` | 页数、跨页表格、字体提示，以及排版检查是否完成 |
+| 比较台账 | `officecli diff 上期.xlsx 本期.xlsx --sheet 总表 --header-row 2 --key 编号 --html 对照.html --json` | 工作表、行、列和单元格变化，带前后地址，可搜索的并排报告 |
+| 启动 Excel MCP | `officecli mcp excel --allow-dir "/path/to/workbooks"` | 标准输入输出协议，供 MCP 客户端连接。可加 `--read-only`，或用 `--tools` 选择工具组 |
+| 从提纲生成 PPT | `officecli deck 汇报.json --out 工程汇报.pptx` | 16∶9 可编辑页面，支持逐页讲稿、照片图注和 PowerPoint 表格 |
+
+Word 使用 [F-Office v0.4.2](https://github.com/osolmaz/f-office/releases/tag/v0.4.2) 在已保存的文件上按 `word-win` 目标排版。编辑中的文件请先保存。优先使用 `--fonts 字体目录`，其次读取 `OFFICECLI_FONTS`。标准安装的 macOS Word 会提供本机 DFonts 字体目录，OfficeCLI 自动将其传给排版引擎。复核中文合同和签收页时，将字体替换提示与实际 Word/WPS 打印版对照。OfficeCLI 原有的 OpenXML 结构校验继续单独报告。`view ... layout --compare` 成功完成比较时退出码为 0，即使两版存在差异。
+
+台账比较借鉴 [ExcelMerge](https://github.com/skanmera/ExcelMerge) 的行列和单元格对照方式。两版按同名工作表及表头匹配；无主键时，先按两边共有列的相同行寻找对应关系，再在相邻区间内配对。建议用稳定且唯一的编号比较调序台账。第一行默认为表头，纯数据可设 `--header-row 0`。支持 XLSX/XLSM、XLS、UTF-8 CSV/TSV。比较 OOXML 工作簿的公式文本和常量，旧 XLS 读取已保存的公式结果。空白行、单元格样式、图片及宏不在数据差异范围内。HTML 报告保存在指定位置，含工作簿原值。
+
+Excel MCP 使用 [excel-mcp-server v2.3.9](https://github.com/haris-musa/excel-mcp-server/releases/tag/v2.3.9)。客户端配置的 command 填本机 `officecli` 绝对路径，args 填 `["mcp","excel","--allow-dir","工作簿目录的绝对路径"]`。无目录参数或环境配置时，使用启动时的当前目录。该入口可直接调用上游工作簿、公式、表格和图表工具。
+
+PPT 借鉴 [LandPPT 的结构化内容与版式匹配](https://github.com/sligter/LandPPT/tree/041147dcdf515ba1d57354d44e30854cd3a8c96d/src/landppt/services/template_package)。由 Codex 或用户先拟定提纲，导出时在本地按内容选版式。以下示例保存为 UTF-8 JSON 即可生成。照片页使用相对提纲文件的本地 `image`、`caption` 和可选 `points`。也可显式指定 `layout` 为 `cover`、`points`、`photo` 或 `table`。内容超出版式容量时会提示拆页并给出页号。
+
+```json
+{
+  "slides": [
+    {"title": "工程交付复核", "subtitle": "本周现场工作安排"},
+    {"title": "复测安排", "points": ["逐梯核对通话与来电位置", "保留复测日期与证据"], "notes": "说明本次复测范围。"},
+    {"title": "现场记录", "table": [["点位", "复测结果"], ["示例点位", "待复测"]]}
+  ]
+}
+```
+
+### 整页图与 Codex PPT 工程
+
+按照 [Codex PPT Skill 的工程目录约定](https://github.com/ningzimu/codex-ppt-skill)，`officecli deck 项目目录 --out 视觉汇报.pptx` 读取 `origin_image/slide_01.png` 等已定稿页面，按数字顺序组装，并将 `speech.md` 中 `## Slide 1: 标题` 或 `## 第1页：标题` 下的讲稿写入对应页的演讲者备注。支持 PNG、JPEG、GIF 和 BMP，忽略样张及草稿文件。首图为 4∶3 时采用 4∶3，否则使用 16∶9。图片等比居中，页码必须连续。单页图片中的文字随整图编辑。JSON 提纲也可以加入 `{"layout":"full-image","title":"交付流程","image":"流程图.png","notes":"说明流程节点。"}`，与原生可编辑表格混排。图像生成和样张校对由 Codex 按内嵌 PPT 技能完成，组装命令只读取本地定稿。
+
+安装后可使用引擎环境检查这些入口。在 macOS 或 Linux 的默认安装目录下运行 `~/.local/share/officecli-rzf/engines/bin/python integrations/tests/test_cli.py -v`。测试会在临时目录中创建样例，重新打开生成的文件并核对结果。
 
 ## 固定原则
 

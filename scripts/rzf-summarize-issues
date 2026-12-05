@@ -322,6 +322,10 @@ def primary_actionable_analysis(record: dict) -> dict:
     if validation.get("actionable"):
         return validation
 
+    if record.get("qa_status") == "fail-layout":
+        return {"kind": "layout", "fix_layer": "layout-review", "actionable": True,
+                "reason": "Requested DOCX pagination could not be inspected"}
+
     analysis = issue_analysis(record)
     actionable_issues = [
         issue for issue in analysis.get("issues", []) if issue.get("actionable")
@@ -676,6 +680,8 @@ def issue_pattern_key(issue: dict) -> tuple[str, str, str, str]:
 
 
 def actionable_signal(record: dict) -> str:
+    if record.get("qa_status") == "fail-layout":
+        return "view layout: pagination unavailable"
     for command in record.get("commands", []):
         summary = str(command.get("summary", ""))
         if summary in {"schema", "actionable-review", "review", "format-review"}:
@@ -1020,7 +1026,7 @@ def build_summary(records: list[dict], workspace_root: Path) -> str:
         analysis = issue_analysis(record)
         current_qa_status = qa_status(record, analysis)
         latest_qa_status[current_qa_status] += 1
-        if current_qa_status in {"fail-validation", "pass-with-actionable-review"}:
+        if current_qa_status in {"fail-validation", "fail-layout", "pass-with-actionable-review"}:
             if record.get("file", "") not in regeneration_candidate_files:
                 latest_actionable_records.append(record)
     actionable_clusters: dict[str, list[dict]] = defaultdict(list)

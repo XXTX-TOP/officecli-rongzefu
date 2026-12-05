@@ -1,0 +1,50 @@
+#!/usr/bin/env bash
+# Install optional local runtimes used by layout, diff, deck, and mcp excel.
+set -euo pipefail
+root=$(cd "$(dirname "$0")/.." && pwd)
+dest=${OFFICECLI_ENGINE_DIR:-"$HOME/.local/share/officecli-rzf/engines"}
+case "$(uname -s)/$(uname -m)" in
+  Darwin/arm64) target=aarch64-apple-darwin; digest=b7789109887754ab2e7c4cdb4c8402038c0a489b6a7d62044b1e07257ea716a3 ;;
+  Darwin/x86_64) target=x86_64-apple-darwin; digest=31f5d5d8b2010a6c9a13afc4aa1c18d8dbea14b8f923e9a16a2e538d7a2b9b06 ;;
+  Linux/aarch64) target=aarch64-unknown-linux-gnu; digest=9f7ca611aa719de4418cf2830086ebfb22e82035cb48310f62a0f4de572a862e ;;
+  Linux/x86_64) target=x86_64-unknown-linux-gnu; digest=91b32e71ec12411adb25a5932a80c092bf6547cf5857a1c95d372cf048ec4fea ;;
+  *) echo "See README.md for manual runtime installation on this platform." >&2; exit 2 ;;
+esac
+python=''
+for candidate in "${OFFICECLI_PYTHON:-python3}" python3.15 python3.14 python3.13 python3.12 python3.11; do
+  if "$candidate" -c 'import sys; sys.exit(sys.version_info < (3, 11))' 2>/dev/null; then
+    python=$candidate
+    break
+  fi
+done
+[[ -n "$python" ]] || { echo 'Python 3.11+ is required.' >&2; exit 1; }
+tmp=$(mktemp -d)
+trap 'rm -rf "$tmp"' EXIT
+asset="foffice-v0.4.2-${target}.tar.gz"
+archive=${OFFICECLI_FOFFICE_ARCHIVE:-"$tmp/$asset"}
+if [[ -z "${OFFICECLI_FOFFICE_ARCHIVE:-}" ]]; then
+  curl --fail --location --retry 3 "https://github.com/osolmaz/f-office/releases/download/v0.4.2/$asset" -o "$archive"
+fi
+"$python" - "$archive" "$digest" "$tmp" <<'PY'
+import hashlib, pathlib, shutil, sys, tarfile
+archive, expected, output = sys.argv[1:]
+if hashlib.sha256(pathlib.Path(archive).read_bytes()).hexdigest() != expected:
+    sys.exit("F-Office archive checksum mismatch")
+with tarfile.open(archive) as bundle:
+    for filename in ("foffice", "LICENSE", "NOTICE"):
+        members = [m for m in bundle.getmembers() if m.isfile() and pathlib.PurePosixPath(m.name).parts == (filename,)]
+        if len(members) != 1:
+            sys.exit(f"{filename} missing from F-Office archive")
+        with bundle.extractfile(members[0]) as source, open(pathlib.Path(output) / filename, "wb") as dest:
+            shutil.copyfileobj(source, dest)
+PY
+if [[ ! -x "$dest/bin/python" ]]; then "$python" -m venv "$dest"; fi
+"$dest/bin/python" -m pip install --disable-pip-version-check -r "$root/integrations/requirements.txt"
+mkdir -p "$dest/share/foffice"
+install -m 644 "$tmp/LICENSE" "$tmp/NOTICE" "$dest/share/foffice/"
+staged=$(mktemp "$dest/bin/foffice.XXXXXX")
+install -m 755 "$tmp/foffice" "$staged"
+mv -f "$staged" "$dest/bin/foffice"
+FOFFICE_NO_AUTO_UPDATE=1 "$dest/bin/foffice" --version
+"$dest/bin/excel-mcp-server" --version
+echo "Integration executables: $dest/bin"

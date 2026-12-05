@@ -397,6 +397,24 @@ def analyze_validate_output(path: Path, exit_code: int, output: str) -> dict[str
     }
 
 
+def layout_review(cli: str, path: Path) -> dict:
+    code, output = run([cli, "view", str(path), "layout", "--json"])
+    if code:
+        return {"status": "unavailable", "error": output.strip()}
+    reply = json.loads(output)
+    data = reply["data"]
+    spanning = []
+    for block in data["blocks"]:
+        pages = block.get("pages")
+        if block["kind"] == "table" and pages and pages["first"] < pages["last"]:
+            spanning.append({"address": block["address"], "pages": pages, "rows": block["rows"]})
+    return {
+        "status": "inspected", "engine": "foffice", "target": "word-win",
+        "page_count": data["page_count"], "spanning_tables": spanning,
+        "warnings": reply.get("warnings", []),
+    }
+
+
 def qa_file(path: Path, cli: str) -> dict[str, object]:
     suffix = path.suffix.lower()
     if suffix not in OFFICE_EXTENSIONS:
@@ -483,6 +501,7 @@ def main() -> int:
         action="store_true",
         help="exit non-zero when actionable review issues remain",
     )
+    parser.add_argument("--layout", action="store_true", help="Also inspect saved DOCX pagination and spanning tables with F-Office")
     args = parser.parse_args()
 
     cli = officecli_path()
@@ -492,6 +511,14 @@ def main() -> int:
     for file_name in args.files:
         record = qa_file(Path(file_name), cli)
         record["officecli_version"] = first_nonempty_line(version_output) if version_code == 0 else None
+        if args.layout and Path(file_name).suffix.lower() == ".docx":
+            review = layout_review(cli, Path(file_name))
+            record["layout_review"] = review
+            if review["status"] != "inspected":
+                record["actionable"] = True
+                if record["status"] == "pass":
+                    record["status"] = "fail"
+                    record["qa_status"] = "fail-layout"
         write_log(record, log_path)
         if args.json:
             print(json.dumps(record, ensure_ascii=False, indent=2))

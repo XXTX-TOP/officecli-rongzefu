@@ -270,7 +270,7 @@ public partial class WordHandler
         for (int rowIdx = 0; rowIdx < totalRows; rowIdx++)
         {
             var row = rows[rowIdx];
-            var isHeader = row.TableRowProperties?.GetFirstChild<TableHeader>() != null;
+            var isHeader = IsToggleOn(row.TableRowProperties?.GetFirstChild<TableHeader>());
             // Row height. trHeight has hRule = auto / atLeast / exact. CSS treats
             // tr.height as min-height (atLeast semantics), so for hRule="exact"
             // we additionally constrain the cell with max-height + overflow:hidden

@@ -12,7 +12,7 @@ static partial class CommandBuilder
     private static Command BuildViewCommand(Option<bool> jsonOption)
     {
         var viewFileArg = new Argument<FileInfo>("file") { Description = "Office document path (.docx, .xlsx, .pptx)" };
-        var viewModeArg = new Argument<string>("mode") { Description = "View mode: text, annotated, outline, stats, issues, html, svg, screenshot, pdf, forms" };
+        var viewModeArg = new Argument<string>("mode") { Description = "View mode: text, annotated, outline, stats, issues, html, svg, screenshot, pdf, layout, forms" };
         var startLineOpt = new Option<int?>("--start") { Description = "Start line/paragraph number" };
         var endLineOpt = new Option<int?>("--end") { Description = "End line/paragraph number" };
         var maxLinesOpt = new Option<int?>("--max-lines") { Description = "Maximum number of lines/rows/slides to output (truncates with total count)" };
@@ -22,11 +22,14 @@ static partial class CommandBuilder
         var colsOpt = new Option<string?>("--cols") { Description = "Column filter, comma-separated (Excel only, e.g. A,B,C)" };
         var pageOpt = new Option<string?>("--page") { Description = "Page filter (e.g. 1, 2-5, 1,3,5). html mode: default=all. screenshot mode: default=1 (use --page 1-N to capture more, or --grid N for pptx thumbnails)." };
         var browserOpt = new Option<bool>("--browser") { Description = "Open output in browser (html / svg modes)" };
-        var outOpt = new Option<string?>("--out", "-o") { Description = "Output file path (screenshot mode; defaults to a temp file)" };
+        var outOpt = new Option<string?>("--out", "-o") { Description = "Output file for screenshot/PDF, or region image directory for layout --compare" };
         var screenshotWidthOpt = new Option<int>("--screenshot-width") { Description = "Screenshot viewport width (default 1600)", DefaultValueFactory = _ => 1600 };
         var screenshotHeightOpt = new Option<int>("--screenshot-height") { Description = "Screenshot viewport height (default 1200)", DefaultValueFactory = _ => 1200 };
         var gridOpt = new Option<int>("--grid") { Description = "Tile slides into an N-column thumbnail grid (screenshot mode, pptx only; 0 = off)", DefaultValueFactory = _ => 0 };
-        var renderOpt = new Option<string>("--render") { Description = "Screenshot rendering path (docx/pptx): auto (default; native on Windows w/ Word/PowerPoint, html elsewhere), native (force OS-native, error if unavailable), html", DefaultValueFactory = _ => "auto" };
+        var renderOpt = new Option<string>("--render") { Description = "Screenshot rendering path (docx/pptx): auto (default; native on Windows w/ Word/PowerPoint, html elsewhere), native (force OS-native, error if unavailable), html. For DOCX pdf mode, foffice selects the local F-Office engine", DefaultValueFactory = _ => "auto" };
+        var compareOpt = new Option<string?>("--compare") { Description = "Layout: compare the saved DOCX against a revised DOCX" };
+        var atOpt = new Option<string?>("--at") { Description = "Layout: select a paragraph, table or cell address, e.g. t1/r2/c1" };
+        var fontsOpt = new Option<string?>("--fonts") { Description = "F-Office: local directory of target fonts" };
         var withPagesOpt = new Option<bool>("--page-count") { Description = "stats mode (docx only): also report total page count via Word repagination (Win + Word required; slow on long docs)" };
 
         var viewCommand = new Command("view", "View document in different modes");
@@ -46,6 +49,9 @@ static partial class CommandBuilder
         viewCommand.Add(gridOpt);
         viewCommand.Add(renderOpt);
         viewCommand.Add(withPagesOpt);
+        viewCommand.Add(compareOpt);
+        viewCommand.Add(atOpt);
+        viewCommand.Add(fontsOpt);
         viewCommand.Add(jsonOption);
 
         viewCommand.SetAction(result => { var json = result.GetValue(jsonOption); return SafeRun(() =>
@@ -65,8 +71,24 @@ static partial class CommandBuilder
             var screenshotHeight = result.GetValue(screenshotHeightOpt);
             var gridCols = result.GetValue(gridOpt);
             var renderMode = (result.GetValue(renderOpt) ?? "auto").ToLowerInvariant();
-            if (renderMode is not ("auto" or "native" or "html"))
-                throw new OfficeCli.Core.CliException($"Invalid --render value: {renderMode}. Valid: auto, native, html") { Code = "invalid_render", ValidValues = ["auto", "native", "html"] };
+            var layout = mode.Equals("layout", StringComparison.OrdinalIgnoreCase);
+            var fofficePdf = mode.Equals("pdf", StringComparison.OrdinalIgnoreCase) && renderMode == "foffice";
+            var fonts = result.GetValue(fontsOpt);
+            var at = result.GetValue(atOpt);
+            var compare = result.GetValue(compareOpt);
+            if (!layout && (at != null || compare != null || (fonts != null && !fofficePdf)))
+                throw new ArgumentException("--at and --compare require layout mode. --fonts requires layout or pdf --render foffice.");
+            if (layout)
+            {
+                if (renderMode != "auto" && renderMode != "foffice")
+                    throw new ArgumentException("DOCX layout mode uses F-Office.");
+                var report = FOfficeLayout.Inspect(file.FullName, compare, at, pageFilter, fonts, outArg, json);
+                Console.WriteLine(json ? report.Envelope() : report.Output);
+                if (!json) foreach (var warning in report.Warnings) Console.Error.WriteLine(warning.Message);
+                return 0;
+            }
+            if (!fofficePdf && renderMode is not ("auto" or "native" or "html"))
+                throw new OfficeCli.Core.CliException($"Invalid --render value: {renderMode}. Valid: auto, native, html (or foffice for DOCX pdf/layout)") { Code = "invalid_render", ValidValues = ["auto", "native", "html"] };
             var withPages = result.GetValue(withPagesOpt);
 
             // pdf mode runs entirely through an exporter plugin (no handler
@@ -77,22 +99,30 @@ static partial class CommandBuilder
             if (mode.ToLowerInvariant() is "pdf")
             {
                 var pdfPath = outArg ?? Path.ChangeExtension(file.FullName, "pdf");
-                var exp = OfficeCli.Core.Plugins.ExporterInvoker.Run(file.FullName, ".pdf", pdfPath);
-                if (json)
+                List<CliWarning>? warnings = null;
+                if (fofficePdf)
                 {
-                    Console.WriteLine(OutputFormatter.WrapEnvelopeText(exp.OutputPath));
+                    if (pageFilter != null) throw new ArgumentException("F-Office PDF export includes every page.");
+                    warnings = FOfficeLayout.ExportPdf(file.FullName, pdfPath, fonts);
                 }
                 else
                 {
-                    Console.WriteLine(Path.GetFullPath(exp.OutputPath));
-                    if (exp.ResidentClosed)
-                        Console.Error.WriteLine($"[note] resident closed to release lock; reopen with `officecli open` if needed");
+                    var exp = OfficeCli.Core.Plugins.ExporterInvoker.Run(file.FullName, ".pdf", pdfPath);
+                    pdfPath = exp.OutputPath;
+                    if (!json && exp.ResidentClosed)
+                        Console.Error.WriteLine("[note] resident closed to release lock; reopen with `officecli open` if needed");
+                }
+                if (json) Console.WriteLine(OutputFormatter.WrapEnvelopeText(pdfPath, warnings));
+                else
+                {
+                    Console.WriteLine(Path.GetFullPath(pdfPath));
+                    if (warnings != null) foreach (var warning in warnings) Console.Error.WriteLine(warning.Message);
                 }
                 if (browser)
                 {
                     try
                     {
-                        var psi = new System.Diagnostics.ProcessStartInfo(exp.OutputPath) { UseShellExecute = true };
+                        var psi = new System.Diagnostics.ProcessStartInfo(pdfPath) { UseShellExecute = true };
                         System.Diagnostics.Process.Start(psi);
                     }
                     catch { /* silently ignore if no default PDF viewer */ }
@@ -486,14 +516,14 @@ static partial class CommandBuilder
                         throw new OfficeCli.Core.CliException("Forms view is only supported for .docx files.")
                         {
                             Code = "unsupported_type",
-                            ValidValues = ["text", "annotated", "outline", "stats", "issues", "html", "svg", "screenshot", "pdf", "forms"]
+                            ValidValues = ["text", "annotated", "outline", "stats", "issues", "html", "svg", "screenshot", "pdf", "layout", "forms"]
                         };
                 }
                 else
-                    throw new OfficeCli.Core.CliException($"Unknown mode: {mode}. Available: text, annotated, outline, stats, issues, html, svg, screenshot, forms")
+                    throw new OfficeCli.Core.CliException($"Unknown mode: {mode}. Available: text, annotated, outline, stats, issues, html, svg, screenshot, pdf, layout, forms")
                     {
                         Code = "invalid_value",
-                        ValidValues = ["text", "annotated", "outline", "stats", "issues", "html", "svg", "screenshot", "pdf", "forms"]
+                        ValidValues = ["text", "annotated", "outline", "stats", "issues", "html", "svg", "screenshot", "pdf", "layout", "forms"]
                     };
             }
             else
@@ -517,13 +547,13 @@ static partial class CommandBuilder
                         _ => throw new OfficeCli.Core.CliException("Forms view is only supported for .docx files.")
                         {
                             Code = "unsupported_type",
-                            ValidValues = ["text", "annotated", "outline", "stats", "issues", "html", "svg", "screenshot", "pdf", "forms"]
+                            ValidValues = ["text", "annotated", "outline", "stats", "issues", "html", "svg", "screenshot", "pdf", "layout", "forms"]
                         }
                     },
-                    _ => throw new OfficeCli.Core.CliException($"Unknown mode: {mode}. Available: text, annotated, outline, stats, issues, html, svg, screenshot, forms")
+                    _ => throw new OfficeCli.Core.CliException($"Unknown mode: {mode}. Available: text, annotated, outline, stats, issues, html, svg, screenshot, pdf, layout, forms")
                     {
                         Code = "invalid_value",
-                        ValidValues = ["text", "annotated", "outline", "stats", "issues", "html", "svg", "screenshot", "pdf", "forms"]
+                        ValidValues = ["text", "annotated", "outline", "stats", "issues", "html", "svg", "screenshot", "pdf", "layout", "forms"]
                     }
                 };
                 Console.WriteLine(output);

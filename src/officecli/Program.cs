@@ -70,6 +70,15 @@ if (args.Length > 0)
 // MCP commands: officecli mcp [target]
 if (args.Length >= 1 && args[0] == "mcp")
 {
+    if (args.Length >= 2 && args[1] == "excel")
+    {
+        var options = args.Skip(2).ToList();
+        if (!options.Any(s => s == "--allow-dir" || s.StartsWith("--allow-dir=", StringComparison.Ordinal)) &&
+            string.IsNullOrEmpty(Environment.GetEnvironmentVariable("EXCEL_FILES_PATH")))
+            options.AddRange(["--allow-dir", Directory.GetCurrentDirectory()]);
+        try { return OfficeCli.Core.OfficeIntegrationTools.Run("excel-mcp-server", ["stdio", ..options]); }
+        catch (Exception ex) { Console.Error.WriteLine(ex.Message); return 1; }
+    }
     if (args.Length == 1)
     {
         // officecli mcp → start MCP server

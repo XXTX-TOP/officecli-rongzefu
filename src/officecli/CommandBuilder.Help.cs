@@ -48,6 +48,7 @@ static partial class CommandBuilder
             {
                 "Usage:",
                 "  officecli mcp                    Start MCP stdio server (for AI agents)",
+                "  officecli mcp excel [--allow-dir DIR] [--read-only]  Start Excel MCP over stdio",
                 "  officecli mcp <target>           Register officecli with an MCP client",
                 "  officecli mcp uninstall <target> Unregister officecli from an MCP client",
                 "  officecli mcp list               Show registration status across all clients",
