@@ -1,6 +1,6 @@
 {
   "name": "project-office",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "Use project-specific templates and evidence to create and review Word, Excel and PowerPoint files with local OfficeCLI.",
   "author": {"name": "XXTX-TOP"},
   "repository": "https://github.com/XXTX-TOP/officecli-rongzefu",
