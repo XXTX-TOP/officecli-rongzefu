@@ -58,6 +58,28 @@ class LetterTests(unittest.TestCase):
                 self.assertFalse(self.word.exists() or self.draft.exists())
                 self.fields[field] = old
 
+    @unittest.skipUnless((ENGINE / "src/daily.js").is_file(), "letter-assistant 1.5.0 required")
+    def test_daily_rate_from_verified_counts_not_receipts(self):
+        self.fields = dict(
+            format="project-document/v1", kind="户内整改日报", embed=False,
+            daily=dict(project="示例一期", month="2", day="29", total="3", closed="1", rate="90%",
+                       returned="12", urgentClosed="1", waiting="0", firms=[dict(name="示例单位")]),
+        )
+        result = self.render()
+        self.assertIn("33.33%", result)
+        saved = json.loads(self.draft.read_text())
+        self.assertEqual(saved["daily"]["rate"], "33.33%")
+        self.assertEqual(saved["date"], "")
+        with ZipFile(self.word) as z:
+            text = "".join(ET.fromstring(z.read("word/document.xml")).itertext())
+            self.assertIn("示例一期｜2月29日户内整改进度汇报", text)
+            self.assertIn("销项率33.33%", text)
+            self.assertNotIn("90%", text)
+            self.assertIn("已返单待复查0条", text)
+            self.assertIn("现场复查____条", text)
+            self.assertIn("施工单位：示例单位", text)
+            self.assertIn("六、下一步安排", text)
+
     def request_fields(self):
         return dict(
             format="project-document/v1", kind="项目请示", title="关于示例园区采购固定资产的请示",

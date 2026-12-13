@@ -152,6 +152,9 @@ def main():
         if project:
             verify_project(engine, folder, data["kind"])
             report["kind"] = data["kind"]
+            if data["kind"] == "户内整改日报":
+                # Expose the verified result to callers without a second rounding rule.
+                report["rate"] = json.loads(saved.read_text(encoding="utf-8"))["daily"]["rate"]
         else:
             verify_letter(word, saved, report)
         publish([(word, doc), (saved, draft)])

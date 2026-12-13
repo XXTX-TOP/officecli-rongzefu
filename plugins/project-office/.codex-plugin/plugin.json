@@ -1,14 +1,14 @@
 {
   "name": "project-office",
-  "version": "1.3.0",
+  "version": "1.3.1",
   "description": "Use project-specific templates and evidence to create and review Word, Excel and PowerPoint files with local OfficeCLI.",
   "author": {"name": "XXTX-TOP"},
   "repository": "https://github.com/XXTX-TOP/officecli-rongzefu",
   "skills": "./skills/",
   "interface": {
     "displayName": "项目 Office 工作助手",
-    "shortDescription": "起草项目请示、联系函和纪要，按项目制作和复核 Word、Excel 和 PowerPoint。",
+    "shortDescription": "生成户内整改日报、项目请示、联系函和纪要，制作与复核 Word、Excel 和 PowerPoint。",
     "category": "Productivity",
-    "defaultPrompt": ["按项目请示模板起草一份采购请示，生成 Word 和可重开草稿", "把明细和照片整理成可筛选的分类台账", "将核实的数据做成可编辑的汇报图表"]
+    "defaultPrompt": ["根据本期记录生成户内整改日报，自动计算销项率，导出 Word 和草稿", "把明细和照片整理成可筛选的分类台账", "将核实的数据做成可编辑的汇报图表"]
   }
 }
