@@ -85,6 +85,40 @@ class ProjectTests(unittest.TestCase):
         self.assertNotIn("{{", xml)
         self.assertEqual(digest, hashlib.sha256(template.read_bytes()).digest())
 
+    def test_read_only_word_check_keeps_zip_metadata_and_line_breaks(self):
+        doc = self.root / "待复核.docx"
+        run_cli("create", doc)
+        with zipfile.ZipFile(doc) as pkg:
+            parts = {n: pkg.read(n) for n in pkg.namelist()}
+        parts["word/document.xml"] = parts["word/document.xml"].replace(
+            b"<w:body>", b"<w:body><w:p><w:r><w:br /><w:tab /></w:r></w:p>", 1
+        )
+        with zipfile.ZipFile(doc, "w") as pkg:
+            for name, payload in parts.items():
+                entry = zipfile.ZipInfo(name)
+                entry.create_system = 0
+                pkg.writestr(entry, payload)
+        before = hashlib.sha256(doc.read_bytes()).hexdigest(), doc.stat().st_mtime_ns
+        run_cli("project", "check", doc)
+        self.assertEqual(before, (hashlib.sha256(doc.read_bytes()).hexdigest(), doc.stat().st_mtime_ns))
+
+    def test_review_reports_unsupported_xml_encoding_without_rewriting_it(self):
+        doc = self.root / "编码.docx"
+        run_cli("create", doc)
+        with zipfile.ZipFile(doc) as pkg:
+            parts = {n: pkg.read(n) for n in pkg.namelist()}
+        manifest = parts["[Content_Types].xml"]
+        self.assertIn(b"?>", manifest)
+        parts["[Content_Types].xml"] = (
+            b'<?xml version="1.0" encoding="ascii"?>' + manifest.split(b"?>", 1)[1]
+        )
+        with zipfile.ZipFile(doc, "w") as pkg:
+            for name, payload in parts.items():
+                pkg.writestr(name, payload)
+        before = doc.read_bytes()
+        run_cli("project", "check", doc, success=False)
+        self.assertEqual(before, doc.read_bytes())
+
     def test_excel_template_review_and_failed_output(self):
         template, out = self.root / "模板.xlsx", self.root / "成品.xlsx"
         book = Workbook()

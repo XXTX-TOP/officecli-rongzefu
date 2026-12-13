@@ -22,7 +22,7 @@ internal sealed class OfficeProjectReview
     public static OfficeProjectReview Inspect(string path)
     {
         var result = new OfficeProjectReview();
-        using (var handler = DocumentHandlerFactory.Open(path))
+        using (var handler = DocumentHandlerFactory.OpenForReview(path))
             foreach (var error in handler.Validate())
                 result.Issues.Add((JsonNode?)$"Schema {error.Part} {error.Path}: {error.Description}");
         switch (Path.GetExtension(path).ToLowerInvariant())

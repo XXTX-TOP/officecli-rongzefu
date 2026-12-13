@@ -8,6 +8,7 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
+from zipfile import ZipFile
 
 from openpyxl import Workbook
 
@@ -39,6 +40,56 @@ class ReviewMemoryTests(unittest.TestCase):
         )
         self.assertEqual(proc.returncode, status, proc.stdout + proc.stderr)
         return json.loads(proc.stdout)
+
+    def cli(self, *args):
+        subprocess.run(
+            [self.env.get("OFFICECLI", "officecli"), *args, "--json"],
+            env=self.env, check=True, capture_output=True, timeout=30,
+        )
+
+    def test_word_recheck_preserves_input_and_reports_real_project_path(self):
+        doc = self.root / "文书.docx"
+        self.cli("project", "init", "--dir", self.root, "--name", "甲项目")
+        self.cli("create", doc)
+        with ZipFile(doc) as z:
+            parts = {n: z.read(n) for n in z.namelist()}
+        parts["word/document.xml"] = parts["word/document.xml"].replace(
+            b"<w:body>", b"<w:body><w:p><w:r><w:br /><w:tab /></w:r></w:p>", 1
+        )
+        with ZipFile(doc, "w") as z:
+            for n, contents in parts.items():
+                z.writestr(n, contents)
+        before = doc.read_bytes()
+        checked = self.run_tool("check", doc)["review"]["data"]
+        self.assertEqual(checked["file"], str(doc.absolute()))
+        self.assertEqual(checked["project"], "甲项目")
+        self.assertEqual(before, doc.read_bytes())
+        folder = self.root / "其他"
+        folder.mkdir()
+        self.cli("project", "init", "--dir", folder, "--name", "乙项目")
+        checked = self.run_tool("check", doc, "--dir", folder)["review"]["data"]
+        self.assertEqual(checked["project"], "乙项目")
+        self.assertEqual(before, doc.read_bytes())
+
+    def test_missing_part_cannot_pass_by_repairing_the_review_copy(self):
+        doc = self.root / "缺少部件.docx"
+        self.cli("create", doc)
+        with ZipFile(doc) as z:
+            parts = {n: z.read(n) for n in z.namelist()}
+        part = "_rels/.rels"
+        end = parts[part].rindex(b"</")
+        missing = (
+            b'<Relationship Id="rIdMissing" Target="missing.xml" '
+            b'Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/customXml"/>'
+        )
+        parts[part] = parts[part][:end] + missing + parts[part][end:]
+        with ZipFile(doc, "w") as z:
+            for name, payload in parts.items():
+                z.writestr(name, payload)
+        before = doc.read_bytes()
+        result = self.run_tool("check", doc, status=1)
+        self.assertFalse(result["review"]["success"])
+        self.assertEqual(before, doc.read_bytes())
 
     def test_actual_checks_deduplicate_and_clear_only_after_successful_inspection(self):
         case = str(self.root / "原稿.xlsx")

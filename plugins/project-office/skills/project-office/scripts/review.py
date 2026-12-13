@@ -8,6 +8,7 @@ import shutil
 import sqlite3
 import subprocess
 import sys
+import tempfile
 from collections import defaultdict
 from contextlib import closing
 from pathlib import Path
@@ -163,26 +164,50 @@ def guide(fmt):
     ]
 
 
+def revision(path):
+    info = path.stat()
+    return info.st_dev, info.st_ino, info.st_size, info.st_mtime_ns
+
+
 def inspect_file(args):
     executable = (
         os.environ.get("OFFICECLI")
         or shutil.which("officecli")
         or str(Path.home() / ".local/bin/officecli")
     )
-    command = [executable, "project", "check", str(args.file), "--json"]
-    if args.dir:
-        command.extend(["--dir", args.dir])
+    original = args.file.absolute()
     try:
-        proc = subprocess.run(
-            command,
-            capture_output=True,
-            text=True,
-            encoding="utf-8",
-            check=False,
-            timeout=180,
-        )
+        if not original.is_file():
+            raise ValueError(f"找不到需要复核的文件 {original}")
+        # Earlier OfficeCLI builds could normalize Word XML or repair broken
+        # package relationships on open. Keep them away from the source file.
+        # Resolve the project from the original directory, never the temp dir.
+        with tempfile.TemporaryDirectory(prefix="office-review-") as folder:
+            snapshot = Path(folder) / original.name
+            source_version = revision(original)
+            shutil.copyfile(original, snapshot)
+            snapshot.chmod(0o400)
+            inspected_version = revision(snapshot)
+            try:
+                proc = subprocess.run(
+                    [executable, "project", "check", snapshot, "--json", "--dir", args.dir or original.parent],
+                    capture_output=True,
+                    text=True,
+                    encoding="utf-8",
+                    check=False,
+                    timeout=180,
+                )
+                if revision(snapshot) != inspected_version:
+                    raise ValueError("检查程序改写了临时副本，无法确认原件是否通过。请核对文档结构。")
+                if revision(original) != source_version:
+                    raise ValueError("检查期间原文件有变动，请保存最新版本后重新复核。")
+            finally:
+                # Windows requires a writable file for removal.
+                snapshot.chmod(0o600)
         report = json.loads(proc.stdout)
         data = report.get("data") if isinstance(report, dict) else None
+        if isinstance(data, dict) and "file" in data:
+            data["file"] = str(original)
         complete = (
             isinstance(data, dict)
             and isinstance(data.get("issues"), list)

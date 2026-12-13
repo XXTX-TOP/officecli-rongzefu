@@ -7,6 +7,8 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from datetime import date
+from xml.etree import ElementTree as ET
 from zipfile import ZipFile
 
 SCRIPT = Path(__file__).resolve().parents[2] / "plugins/project-office/skills/project-office/scripts/letter.py"
@@ -55,6 +57,55 @@ class LetterTests(unittest.TestCase):
                 self.render(success=False)
                 self.assertFalse(self.word.exists() or self.draft.exists())
                 self.fields[field] = old
+
+    def request_fields(self):
+        return dict(
+            format="project-document/v1", kind="项目请示", title="关于示例园区采购固定资产的请示",
+            to="分公司领导", issuer="示例物业有限公司", dept="示例分公司",
+            body="为满足现场工作需要，拟采购周转设备。", date="2024-02-29",
+            request=dict(project="示例园区", category="固定资产采购", year="2023", serial="7",
+                         terms="采购明细及费用请核实。", decision="请审定采购方案。"),
+            embed=False,
+        )
+
+    def test_request_header_signature_and_no_footer(self):
+        self.fields = self.request_fields()
+        report = self.render()
+        self.assertIn("示例分公司示例园区[2023]007号", report)
+        self.assertIn("项目请示", report)
+        self.assertEqual(json.loads(self.draft.read_text())["request"]["decision"], "请审定采购方案。")
+        w = "{http://schemas.openxmlformats.org/wordprocessingml/2006/main}"
+        with ZipFile(self.word) as z:
+            self.assertNotIn("word/footer1.xml", z.namelist())
+            self.assertIn("示例分公司示例园区[2023]007号", z.read("word/header1.xml").decode())
+            root = ET.fromstring(z.read("word/document.xml"))
+            sign = list(root.iter(w+"p"))[-1]
+            self.assertEqual(sign.find(".//"+w+"jc").get(w+"val"), "center")
+            self.assertEqual(len(list(sign.iter(w+"br"))), 3)
+            self.assertEqual("".join(sign.itertext()), "示例物业有限公司示例分公司示例园区客户服务中心2024年2月29日")
+
+    def test_request_a4_undated_template_and_no_assigned_serial(self):
+        self.fields = self.request_fields()
+        self.fields.update(date="", branding=False)
+        self.fields["request"].update(paper="a4", serial="", year="")
+        before = date.today()
+        self.render()
+        saved = json.loads(self.draft.read_text())
+        self.assertIn(saved["date"], {before.isoformat(), date.today().isoformat()})
+        self.assertEqual(saved["request"]["serial"], "")
+        with ZipFile(self.word) as z:
+            self.assertIn("[" + saved["date"][:4] + "]___号", z.read("word/header1.xml").decode())
+            self.assertIn('w:w="11906"', z.read("word/document.xml").decode())
+            self.assertFalse(any(n.startswith("word/media/") for n in z.namelist()))
+
+    def test_incomplete_request_or_contact_photos_do_not_publish(self):
+        self.fields = self.request_fields()
+        self.fields["request"]["decision"] = ""
+        self.render(success=False)
+        self.assertFalse(self.word.exists() or self.draft.exists())
+        self.fields = self.request_fields()
+        self.render("--photo", "1", "missing.png", success=False)
+        self.assertFalse(self.word.exists() or self.draft.exists())
 
     def test_issue_with_photo(self):
         try:

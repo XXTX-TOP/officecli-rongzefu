@@ -12,6 +12,13 @@ namespace OfficeCli.Handlers;
 public static class DocumentHandlerFactory
 {
     public static IDocumentHandler Open(string filePath, bool editable = false)
+        => Open(filePath, editable, repairSource: true);
+
+    // Inspections must report corrupt or missing parts without repairing the evidence.
+    internal static IDocumentHandler OpenForReview(string filePath)
+        => Open(filePath, editable: false, repairSource: false);
+
+    private static IDocumentHandler Open(string filePath, bool editable, bool repairSource)
     {
         if (!File.Exists(filePath))
             throw new CliException($"File not found: {filePath}")
@@ -51,14 +58,14 @@ public static class DocumentHandlerFactory
         {
             return OpenHandler(filePath, ext, editable);
         }
-        catch (Exception ex) when (IsEncodingException(ex))
+        catch (Exception ex) when (repairSource && IsEncodingException(ex))
         {
             // Files created by python-pptx (lxml) use encoding="ascii" which Open XML SDK rejects.
             // Fix the XML declarations in-place and retry.
             FixXmlEncoding(filePath);
             return OpenHandler(filePath, ext, editable);
         }
-        catch (Exception ex) when (IsDanglingPartException(ex))
+        catch (Exception ex) when (repairSource && IsDanglingPartException(ex))
         {
             // Some producers strip a part (e.g. a sensitivity-label
             // docMetadata/LabelInfo.xml) but leave its relationship behind.

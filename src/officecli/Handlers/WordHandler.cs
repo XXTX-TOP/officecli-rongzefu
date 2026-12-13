@@ -1954,6 +1954,15 @@ public partial class WordHandler : IDocumentHandler
 
     public void Dispose()
     {
+        // A read-only session must never reopen the source ZIP in Update mode.
+        // Even unchanged entries can acquire new metadata during that round trip.
+        if (_backingStream?.CanWrite != true)
+        {
+            _doc.Dispose();
+            _backingStream?.Dispose();
+            _backingStream = null;
+            return;
+        }
         // Mirror the PPT pattern: when we own the backing FileStream the
         // package would otherwise leave the on-disk file in whatever state
         // the last auto-flush left it (potentially truncated for the

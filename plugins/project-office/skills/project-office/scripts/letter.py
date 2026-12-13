@@ -1,6 +1,7 @@
-"""Create a work contact letter and a reopenable draft with the desktop engine."""
+"""使用工作联系函助手生成工作联系函或项目文书，另存 Word 和可重开的草稿。"""
 import argparse
 import base64
+import filecmp
 import json
 import os
 from pathlib import Path
@@ -57,7 +58,7 @@ def add_photos(data, photos):
         pics.append({"url": url, "w": w, "h": h})
 
 
-def verify(doc, draft, report):
+def verify_letter(doc, draft, report):
     data = json.loads(draft.read_text(encoding="utf-8"))
     with ZipFile(doc) as z:
         if z.testzip():
@@ -78,6 +79,24 @@ def verify(doc, draft, report):
             raise ValueError("照片数量不一致。")
 
 
+def verify_project(engine, folder, kind):
+    # Reuse the checks shipped with the selected engine. A request has its
+    # number in the header and normally has no footer, unlike a contact letter.
+    root = engine.parent.parent
+    verifier = root / "skills/work-contact-letter/scripts/verify.py"
+    if root.name == "engine" and not verifier.is_file():
+        verifier = root.parent / "scripts/verify.py"
+    if not verifier.is_file():
+        raise ValueError("项目文书需要完整的工作联系函助手 1.4.0 或更高版本，未找到配套检查脚本。")
+    check = subprocess.run(
+        [sys.executable, "-I", "-S", verifier, folder], capture_output=True,
+        text=True, encoding="utf-8", timeout=120,
+    )
+    if check.returncode or check.stdout.strip() != kind:
+        reason = check.stderr.strip().splitlines()
+        raise ValueError("项目文书复核未通过。" + (reason[-1][:220] if reason else "请核对文种。"))
+
+
 def publish(pairs):
     created = []
     try:
@@ -85,6 +104,8 @@ def publish(pairs):
             with source.open("rb") as src, target.open("xb") as dst:
                 created.append(target)
                 shutil.copyfileobj(src, dst)
+            if not filecmp.cmp(source, target, shallow=False):
+                raise OSError("成稿与已复核的文件不一致，请检查存储空间。")
     except OSError:
         for path in created:
             path.unlink(missing_ok=True)
@@ -106,8 +127,16 @@ def main():
         raise ValueError("请提供不超过 120 MB 的 JSON 文件。")
     data = json.loads(args.data.read_text(encoding="utf-8-sig"))
     if not isinstance(data, dict):
-        raise ValueError("请用 JSON 对象填写函件。")
-    add_photos(data, args.photo)
+        raise ValueError("请用 JSON 对象填写文书。")
+    project = data.get("format") == "project-document/v1"
+    if project:
+        if args.photo:
+            raise ValueError("--photo 只适用于工作联系函的材料组。")
+        if data.get("kind") == "项目请示" and data.get("date") == "" and data.get("showDate", True):
+            # An undated request template follows the engine's local calendar.
+            del data["date"]
+    else:
+        add_photos(data, args.photo)
     payload = json.dumps(data, ensure_ascii=False).encode()
     if len(payload) > LIMIT:
         raise ValueError("草稿超过 120 MB。")
@@ -120,9 +149,12 @@ def main():
             raise ValueError(result.stderr.decode(errors="replace").strip()[:400])
         report = json.loads(result.stdout)
         word, saved = Path(folder) / "letter.docx", Path(folder) / "draft.json"
-        verify(word, saved, report)
+        if project:
+            verify_project(engine, folder, data["kind"])
+            report["kind"] = data["kind"]
+        else:
+            verify_letter(word, saved, report)
         publish([(word, doc), (saved, draft)])
-    verify(doc, draft, report)
     print(json.dumps(dict(report, word=str(doc), draft=str(draft)), ensure_ascii=False), flush=True)
     check = [sys.executable, HERE / "review.py", "check", doc]
     if args.case:
