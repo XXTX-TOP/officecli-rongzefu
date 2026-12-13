@@ -28,7 +28,7 @@ jobs:
       # published plugin and use only generated pictures in test documents.
       - uses: actions/checkout@v4
         with:
-          ref: 72032bc1a4cce3e12ad8b8010645c2c01bcdf7fc
+          ref: c6349a05f14aa3c70193fadf76690726b7bc32f5
           path: .letter-engine
           persist-credentials: false
       - uses: actions/setup-python@v5
@@ -53,7 +53,7 @@ jobs:
           from PIL import Image
           import os
           root=Path(os.environ["PROJECT_OFFICE_LETTER_HOME"])
-          assert (root/"LETTER_REVISION").read_text().strip()=="ff6acba11be753daadfbf601c9ca1e0c00780eb2"
+          assert (root/"LETTER_REVISION").read_text().strip()=="191f0f1b0ecad824af44daba7840826da6fbc414"
           src=root/"src"
           (src/"assets").mkdir()
           for name in ("logo.jpg", "assets/request-brand.jpg", "assets/contract-service.jpg", "assets/contract-job.jpg",
