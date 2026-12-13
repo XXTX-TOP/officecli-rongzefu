@@ -15,6 +15,10 @@ codex plugin add project-office@xxtx-office
 
 从另一个项目打开 Codex 后，可用“项目 Office 工作助手”处理该目录的材料。技能调用 `officecli`，命令行程序需在 PATH 中。也可将已克隆仓库的绝对路径传给 `marketplace add`。
 
+## 会议与工程例行工作
+
+项目 Office 工作助手 1.4.1 对应文书助手 1.6.1。可生成会议通知、人员分工、工作日报、每周电梯安全排查报告、每月安全调度会议纪要和月度维保安排。户内整改日报自动复算三项余额与销项率。Word 的矢量标识及兼容位图按同一处绘图复核。参阅[工作安排及电梯模板字段](../plugins/project-office/skills/project-office/letter.md#工作安排与电梯模板)。
+
 ## 项目合同、工程表单和业主通知
 
 项目 Office 工作助手 1.4.0 适配工作联系函助手 1.6.0。支持独立的合同类型、七张工程管理表、工作报事单、突发事件处理记录表和五类业主通知。工作联系函、会议纪要和日报仍可用同一入口生成。详见[文书字段与照片](../plugins/project-office/skills/project-office/letter.md)。大型测试在 GitHub Actions 的托管运行器执行，使用合成样稿。

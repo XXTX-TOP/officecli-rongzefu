@@ -42,12 +42,28 @@ class LetterTests(unittest.TestCase):
         with ZipFile(self.word) as z:
             body = z.read("word/document.xml").decode()
             self.assertIn("2026.12.13", body)
+            self.assertIn("word/media/color.svg", z.namelist())
+            self.assertEqual(sum(p.startswith("word/media/") and not p.endswith(".svg") for p in z.namelist()), 1)
             self.assertIn("2026年12月13日", body)
         original = self.draft.read_bytes()
         self.assertEqual(json.loads(original)["seq"], "012")
         self.fields["to"] = "第二家单位"
         self.render(success=False)
         self.assertEqual(original, self.draft.read_bytes())
+
+    def test_monthly_elevator_order_and_vector_fallback(self):
+        self.fields = dict(format="project-document/v1", kind="电梯月度维保安排表", embed=False,
+                           sheet=dict(headline="电梯维保进行中", year="2026", month="12",
+                                      company="示例维保单位", scope="示例区域", issuer="示例服务中心",
+                                      day="2026-11-25", access="通行安排待核。",
+                                      entries=[dict(area="示例楼栋 2 台", days="28,14", workers="示例人员")]))
+        self.render()
+        with ZipFile(self.word) as z:
+            for name in ("word/media/paper.svg", "word/media/image1.png"):
+                self.assertIn(name, z.namelist())
+            visible = "".join(ET.fromstring(z.read("word/document.xml")).itertext())
+            self.assertLess(visible.index("12月14日"), visible.index("12月28日"))
+            self.assertIn("第二次维保", visible)
 
     def test_missing_recipient_and_invalid_date(self):
         for field, invalid in [("to",""),("date","2025-02-29"),("numberMonth","13")]:
@@ -67,6 +83,7 @@ class LetterTests(unittest.TestCase):
         )
         result = self.render()
         self.assertIn("33.33%", result)
+        self.assertEqual(json.loads(result.splitlines()[0])["open"], "2")
         saved = json.loads(self.draft.read_text())
         self.assertEqual(saved["daily"]["rate"], "33.33%")
         self.assertEqual(saved["date"], "")

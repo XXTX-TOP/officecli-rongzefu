@@ -28,7 +28,7 @@ jobs:
       # published plugin and use only generated pictures in test documents.
       - uses: actions/checkout@v4
         with:
-          ref: c6349a05f14aa3c70193fadf76690726b7bc32f5
+          ref: 132000123b67896e81872fc0c781f14e7a9a4608
           path: .letter-engine
           persist-credentials: false
       - uses: actions/setup-python@v5
@@ -53,9 +53,13 @@ jobs:
           from PIL import Image
           import os
           root=Path(os.environ["PROJECT_OFFICE_LETTER_HOME"])
-          assert (root/"LETTER_REVISION").read_text().strip()=="191f0f1b0ecad824af44daba7840826da6fbc414"
+          assert (root/"LETTER_REVISION").read_text().strip()=="155d1536c89646f57f569c2d2241094517db5cd3"
           src=root/"src"
           (src/"assets").mkdir()
+          import json
+          line='<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 72 45"><path d="M1 1 L30 40" stroke="black"/></svg>'
+          (src/"assets/brand-vectors.json").write_text(json.dumps(dict.fromkeys(("color","gold","seal","paper"),line)))
+          Image.new("RGB",(72,100),"white").save(src/"assets/lift-paper.png")
           for name in ("logo.jpg", "assets/request-brand.jpg", "assets/contract-service.jpg", "assets/contract-job.jpg",
                        "assets/contract-watermark.jpg", "assets/record-brand.png", "assets/record-key.png"):
               Image.new("RGB",(72,45),"grey").save(src/name)

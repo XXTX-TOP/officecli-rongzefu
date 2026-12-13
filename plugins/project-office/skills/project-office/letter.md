@@ -1,5 +1,19 @@
 # 用工作联系函助手生成项目文书
 
+## 工作安排与电梯模板
+
+使用文书助手 1.6.1 及以上。`python3 scripts/letter.py --data 当次资料.json --out 新文书.docx` 生成 Word 和可重开的草稿。输入为 `{"format":"project-document/v1","kind":"文种",…}`，也可使用桌面版保存的完整草稿。
+
+- `会议通知` 用 `title`、`to`、`body` 和 `issuer`。会议时间、地点、参会人、议程、要求依次写在正文，用日期核对星期，原稿没写年份时不猜年份。
+- `人员分工` 与 `工作日报` 使用 `title` 和分行的 `body`。每人一项，保留姓名、具体任务、时间和未测点位。用分工新建日报只带出计划。未收到反馈时实际完成、证据、异常和复核结果留空。户内整改数据另用下方的户内整改日报。
+- `每周电梯安全排查报告` 在 `sheet` 中填写 `day`、`project`、`week`、`previous`、`risks` 和 `next`。评价、意见和手签栏依据实际记录保留，不能默选“可控”。
+- `每月安全调度会议纪要` 在 `sheet` 中填写 `year`、`month`、`meetingTime`、`venue`、`host`、`recorder` 和 `attendees`。六项议题依次是 `problems`、`measures`、`pending`、`changes`、`other`、`decisions`。未明确的决议和签名不代填。
+- `电梯月度维保安排表` 用下列字段。同一区域的多次安排按日期归并排序。每行核对楼栋、台数、人员和次数，通行措施与署名日期按当次记录填写。
+
+```json
+{"format":"project-document/v1","kind":"电梯月度维保安排表","sheet":{"headline":"电梯维保进行中","year":"2026","month":"12","company":"示例维保单位","scope":"示例区域","entries":[{"area":"示例楼栋 2 台","days":"28,14","workers":"示例人员"}],"access":"通行安排待核。","issuer":"示例服务中心","day":"2026-11-25"}}
+```
+
 ## 合同与工程管理表单
 
 使用工作联系函助手 1.6.0 及以上版本，调用本机 `python3 scripts/letter.py --data 本次资料.json --out 新文书.docx`。已有桌面草稿时优先使用草稿。输出 Word 和同名草稿，另存后核对形成的文件。确需留空时传空字符串，正文按行填写。不把曾用单位、事件责任、处置结论、付款、验收、盖章或审批状态预填为本次事实。
@@ -23,7 +37,7 @@
 
 ## 户内整改日报
 
-工作联系函助手 1.5.0 起提供独立的六段日报。可使用软件保存的草稿，也可以把本次已核实的信息按下列结构传给 `python3 scripts/letter.py --data 日报.json --out 户内整改日报.docx`。在当次项目目录中另存 Word 和同名草稿。输入文件和成稿不放进代码仓库。
+工作联系函助手 1.6.1 会按总数和销项数复算 `open`、`partial`、`urgentOpen` 及 `rate`，缺少依据时保留空位。旧稿如有冲突数，复核后再正式发出。可使用软件保存的草稿，也可以把本次已核实的信息按下列结构传给 `python3 scripts/letter.py --data 日报.json --out 户内整改日报.docx`。在当次项目目录中另存 Word 和同名草稿。输入文件和成稿不放进代码仓库。
 
 ```json
 {

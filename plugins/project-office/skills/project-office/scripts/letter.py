@@ -70,6 +70,11 @@ def add_photos(data, photos, *, sheet=False):
 
 
 def verify_letter(engine, doc, draft, report):
+    # Newer engines check XML, page fields, glyphs and the paired SVG and
+    # fallback picture together. Avoid a second ZIP extraction for rich text.
+    if verifier_path(engine).is_file():
+        verify_render(engine, doc.parent, report["number"])
+        return
     data = json.loads(draft.read_text(encoding="utf-8"))
     with ZipFile(doc) as z:
         if z.testzip():
@@ -85,21 +90,24 @@ def verify_letter(engine, doc, draft, report):
             raise ValueError("未找到预期编号或页码域。")
         fonts = sum(name.endswith(".odttf") for name in z.namelist())
         if data.get("typography") or data.get("marks"):
-            verify_render(engine, doc.parent, report["number"])
+            raise ValueError("带样式的函件需要配套复核脚本。")
         elif fonts != 2 * int(data["embed"]):
             raise ValueError("内嵌字库不完整。")
         expected = 1 + sum(len(block["pics"]) for block in data["blocks"])
-        if sum(name.startswith("word/media/") for name in z.namelist()) != expected:
+        if sum(name.startswith("word/media/") and not name.endswith(".svg") for name in z.namelist()) != expected:
             raise ValueError("照片数量不一致。")
 
 
-def verify_render(engine, folder, expected):
-    # Reuse the checks shipped with the selected engine. A request has its
-    # number in the header and normally has no footer, unlike a contact letter.
+def verifier_path(engine):
     root = engine.parent.parent
     verifier = root / "skills/work-contact-letter/scripts/verify.py"
     if root.name == "engine" and not verifier.is_file():
         verifier = root.parent / "scripts/verify.py"
+    return verifier
+
+
+def verify_render(engine, folder, expected):
+    verifier = verifier_path(engine)
     if not verifier.is_file():
         raise ValueError("项目文书需要完整的工作联系函助手 1.4.0 或更高版本，未找到配套检查脚本。")
     check = subprocess.run(
@@ -173,7 +181,10 @@ def main():
             report["kind"] = data["kind"]
             if data["kind"] == "户内整改日报":
                 # Expose the verified result to callers without a second rounding rule.
-                report["rate"] = json.loads(saved.read_text(encoding="utf-8"))["daily"]["rate"]
+                daily = json.loads(saved.read_text(encoding="utf-8"))["daily"]
+                for key in ("rate", "open", "partial", "urgentOpen"):
+                    if key in daily:
+                        report[key] = daily[key]
         else:
             verify_letter(engine, word, saved, report)
         publish([(word, doc), (saved, draft)])
