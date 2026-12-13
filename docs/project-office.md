@@ -15,6 +15,12 @@ codex plugin add project-office@xxtx-office
 
 从另一个项目打开 Codex 后，可用“项目 Office 工作助手”处理该目录的材料。技能调用 `officecli`，命令行程序需在 PATH 中。也可将已克隆仓库的绝对路径传给 `marketplace add`。
 
+## 固定版式工作联系函
+
+1.2.0 增加工作联系函助手入口。适配北方物业工作联系函时可在对话里直接说“起草一份工作联系函，编号年份用 2025，日期用今天”。确定收文单位后生成可编辑 Word 和可重开草稿，自动检查保存结果。另有指定模板时仍以该模板为准。
+
+写函入口依赖本机 Node.js 20 以上、Python 3 和 OfficeCLI。将受信任的独立工作联系函助手源码 1.1.0 以上放在 `~/Documents/letter-assistant`，或用环境变量 `PROJECT_OFFICE_LETTER_HOME` 指定其绝对目录。按文件插图另需 Pillow。其余插件功能和普通桌面软件无需这些新增依赖。详细用法见[函件字段和出稿流程](../plugins/project-office/skills/project-office/letter.md)。
+
 ## 按任务积累经验
 
 在 Codex 中处理 Office 或 WPS 时，助手先读取同一格式的历史问题与已验证方法，再检查本次成稿。遇到格式错误、模板漏填、统计或图文对应问题时，助手当次登记、修正并复检。单纯缺少公式缓存会作为重算提醒。无文件的用法问题也可以登记经核实的经验。
