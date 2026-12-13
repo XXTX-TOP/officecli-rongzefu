@@ -59,7 +59,7 @@ PPT 借鉴 [LandPPT 的结构化内容与版式匹配](https://github.com/sligte
 
 按照 [Codex PPT Skill 的工程目录约定](https://github.com/ningzimu/codex-ppt-skill)，`officecli deck 项目目录 --out 视觉汇报.pptx` 读取 `origin_image/slide_01.png` 等已定稿页面，按数字顺序组装，并将 `speech.md` 中 `## Slide 1: 标题` 或 `## 第1页：标题` 下的讲稿写入对应页的演讲者备注。支持 PNG、JPEG、GIF 和 BMP，忽略样张及草稿文件。首图为 4∶3 时采用 4∶3，否则使用 16∶9。图片等比居中，页码必须连续。单页图片中的文字随整图编辑。JSON 提纲也可以加入 `{"layout":"full-image","title":"交付流程","image":"流程图.png","notes":"说明流程节点。"}`，与原生可编辑表格混排。图像生成和样张校对由 Codex 按内嵌 PPT 技能完成，组装命令只读取本地定稿。
 
-安装后可使用引擎环境检查这些入口。在 macOS 或 Linux 的默认安装目录下运行 `~/.local/share/officecli-rzf/engines/bin/python -m unittest discover -s integrations/tests -v`。测试会在临时目录中创建样例，重新打开生成的文件并核对结果。
+整套联测请在 [GitHub Actions 的 Project Office integration](https://github.com/XXTX-TOP/officecli-rongzefu/actions/workflows/project-office.yml) 运行。托管环境里构建 OfficeCLI，用合成资料创建 Word、Excel、PowerPoint 样例，重开核对并在摘要中记录插件提交和文书引擎版本。本机只做轻量检查与必要的私有原稿复核。
 
 ## 融泽府项目的维护规则
 

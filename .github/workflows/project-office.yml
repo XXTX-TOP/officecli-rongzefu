@@ -28,7 +28,7 @@ jobs:
       # published plugin and use only generated pictures in test documents.
       - uses: actions/checkout@v4
         with:
-          ref: dd53eca6724cb08f37c7d44fa4ff31a05bac4c78
+          ref: 72032bc1a4cce3e12ad8b8010645c2c01bcdf7fc
           path: .letter-engine
           persist-credentials: false
       - uses: actions/setup-python@v5
@@ -40,6 +40,8 @@ jobs:
       - name: Build OfficeCLI and prepare isolated engines
         run: |
           set -euo pipefail
+          test "$RUNNER_ENVIRONMENT" = github-hosted
+          echo "本次 Office 插件提交 ${GITHUB_SHA}，公文引擎 $(cat "$PROJECT_OFFICE_LETTER_HOME/LETTER_REVISION")" >> "$GITHUB_STEP_SUMMARY"
           dotnet publish src/officecli/officecli.csproj -c Release -r linux-x64 -o "$RUNNER_TEMP/office" --nologo
           echo "$RUNNER_TEMP/office" >> "$GITHUB_PATH"
           bash scripts/rzf-install-engines
@@ -51,7 +53,7 @@ jobs:
           from PIL import Image
           import os
           root=Path(os.environ["PROJECT_OFFICE_LETTER_HOME"])
-          assert (root/"LETTER_REVISION").read_text().strip()=="08ae556289649da3025cc418c9d1d88b023321fb"
+          assert (root/"LETTER_REVISION").read_text().strip()=="ff6acba11be753daadfbf601c9ca1e0c00780eb2"
           src=root/"src"
           (src/"assets").mkdir()
           for name in ("logo.jpg", "assets/request-brand.jpg", "assets/contract-service.jpg", "assets/contract-job.jpg",
@@ -64,5 +66,6 @@ jobs:
           command -v officecli
           test -f "$PROJECT_OFFICE_LETTER_HOME/src/engine.cjs"
           python3 -m unittest discover -v -s integrations/tests 2>&1 | tee "$RUNNER_TEMP/office-results.txt"
+          grep -Eq '^Ran [1-9][0-9]* tests in ' "$RUNNER_TEMP/office-results.txt"
           if grep -Eiq 'skipped|unexpected success' "$RUNNER_TEMP/office-results.txt"; then exit 1; fi
           tail -4 "$RUNNER_TEMP/office-results.txt" >> "$GITHUB_STEP_SUMMARY"
