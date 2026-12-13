@@ -80,6 +80,59 @@ class LetterTests(unittest.TestCase):
             self.assertIn("施工单位：示例单位", text)
             self.assertIn("六、下一步安排", text)
 
+    @unittest.skipUnless((ENGINE / "src/resident.js").is_file(), "letter-assistant 1.6.0 required")
+    def test_notice_dates_issuer_and_no_unverified_commitment(self):
+        self.fields = dict(format="project-document/v1", kind="电梯保养通知", embed=False,
+                           sheet=dict(issued="2020-03-10", workDate="2020-03-12", place="示例项目一栋",
+                                      issuer="示例客户服务中心", reserve="pending"))
+        self.render()
+        with ZipFile(self.word) as z:
+            contents = "".join(ET.fromstring(z.read("word/document.xml")).itertext())
+            self.assertIn("示例项目一栋", contents)
+            self.assertIn("2020年3月12日", contents)
+            self.assertIn("示例客户服务中心2020年3月10日", contents)
+            self.assertNotIn("每单元保留一部", contents)
+
+    @unittest.skipUnless((ENGINE / "src/forms.js").is_file(), "letter-assistant 1.6.0 required")
+    def test_incident_with_photo_preserves_evidence_and_blank_conclusion(self):
+        from PIL import Image
+        photo = self.directory / "现场照片.png"
+        Image.new("RGB", (72, 48), "grey").save(photo)
+        self.fields = dict(format="project-document/v1", kind="突发事件处理记录表", embed=False,
+                           sheet=dict(day="2020-03-01", time="16:00", place="示例区域", summary="待复核情况"))
+        self.render("--sheet-photo", photo)
+        saved = json.loads(self.draft.read_text())
+        self.assertEqual(saved["sheet"]["conclusion"], "")
+        self.assertEqual(len(saved["sheet"]["photos"]), 1)
+        with ZipFile(self.word) as z:
+            self.assertIn(photo.read_bytes(), [z.read(p) for p in z.namelist() if p.startswith("word/media/")])
+            self.assertIn("RC-ZW-12", z.read("word/header1.xml").decode())
+
+    @unittest.skipUnless((ENGINE / "src/contract.js").is_file(), "letter-assistant 1.6.0 required")
+    def test_contract_does_not_publish_invalid_payment(self):
+        self.fields = dict(format="project-document/v1", kind="项目合同", embed=False,
+                           contract=dict(type="pump", job="示例工程", gross="12000", tax="3",
+                                         firstRate="30", paidTo="20"))
+        self.render(success=False)
+        self.assertFalse(self.word.exists() or self.draft.exists())
+        self.fields["contract"]["paidTo"] = "95"
+        self.render()
+        with ZipFile(self.word) as z:
+            text = "".join(ET.fromstring(z.read("word/document.xml")).itertext())
+            self.assertIn("11650.49", text)
+            self.assertIn("600.00", text)
+
+    @unittest.skipUnless((ENGINE / "src/marks.js").is_file(), "letter-assistant 1.6.0 required")
+    def test_font_verifier_and_selected_range(self):
+        self.fields.update(typography={"body": "fang"}, marks={"body": [[1, 3, 3, "FF0000"]]})
+        self.render()
+        w = "{http://schemas.openxmlformats.org/wordprocessingml/2006/main}"
+        with ZipFile(self.word) as z:
+            runs = ET.fromstring(z.read("word/document.xml")).iter(w+"r")
+            selected = [r for r in runs if r.find(f'{w}rPr/{w}color[@{w}val="FF0000"]') is not None]
+            self.assertEqual(["".join(r.itertext()) for r in selected], ["书面"])
+            self.assertTrue(all(selected[0].find(w+"rPr/"+w+name) is not None for name in ("b", "u")))
+
     def request_fields(self):
         return dict(
             format="project-document/v1", kind="项目请示", title="关于示例园区采购固定资产的请示",

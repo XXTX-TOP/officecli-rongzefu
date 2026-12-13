@@ -15,6 +15,10 @@ codex plugin add project-office@xxtx-office
 
 从另一个项目打开 Codex 后，可用“项目 Office 工作助手”处理该目录的材料。技能调用 `officecli`，命令行程序需在 PATH 中。也可将已克隆仓库的绝对路径传给 `marketplace add`。
 
+## 项目合同、工程表单和业主通知
+
+项目 Office 工作助手 1.4.0 适配工作联系函助手 1.6.0。支持独立的合同类型、七张工程管理表、工作报事单、突发事件处理记录表和五类业主通知。工作联系函、会议纪要和日报仍可用同一入口生成。详见[文书字段与照片](../plugins/project-office/skills/project-office/letter.md)。大型测试在 GitHub Actions 的托管运行器执行，使用合成样稿。
+
 ## 户内整改日报
 
 项目 Office 工作助手 1.3.1 可直接调用工作联系函助手 1.5.0，生成六段户内整改日报及可重开的草稿。填写累计问题与正式销项后自动计算销项率，按户数、问题数和施工单位分别填报。加急已含在总体内。各单位可分别列出多项问题和反馈时限。未提供的数字留空，确认没有时写 0。详见[日报字段及调用方式](../plugins/project-office/skills/project-office/letter.md#户内整改日报)。

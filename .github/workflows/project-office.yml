@@ -1,0 +1,68 @@
+name: Project Office integration
+on:
+  workflow_dispatch:
+  push:
+    branches: [main, 'codex/project-office-*']
+    paths:
+      - 'integrations/**'
+      - 'plugins/project-office/**'
+      - 'src/officecli/**'
+      - 'scripts/rzf-install-engines'
+      - '.github/workflows/project-office.yml'
+permissions:
+  contents: read
+jobs:
+  office:
+    runs-on: ubuntu-latest
+    timeout-minutes: 18
+    env:
+      OFFICECLI_SKIP_UPDATE: '1'
+      FOFFICE_NO_AUTO_UPDATE: '1'
+      PROJECT_OFFICE_LETTER_HOME: ${{ github.workspace }}/.letter-engine
+      DOTNET_CLI_TELEMETRY_OPTOUT: '1'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      # Minimal snapshot from letter-assistant. Keep it separate from the
+      # published plugin and use only generated pictures in test documents.
+      - uses: actions/checkout@v4
+        with:
+          ref: dd53eca6724cb08f37c7d44fa4ff31a05bac4c78
+          path: .letter-engine
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: '10.0.x'
+      - name: Build OfficeCLI and prepare isolated engines
+        run: |
+          set -euo pipefail
+          dotnet publish src/officecli/officecli.csproj -c Release -r linux-x64 -o "$RUNNER_TEMP/office" --nologo
+          echo "$RUNNER_TEMP/office" >> "$GITHUB_PATH"
+          bash scripts/rzf-install-engines
+          echo "$HOME/.local/share/officecli-rzf/engines/bin" >> "$GITHUB_PATH"
+      - name: Generate logos and sample images inside the runner
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          from PIL import Image
+          import os
+          root=Path(os.environ["PROJECT_OFFICE_LETTER_HOME"])
+          assert (root/"LETTER_REVISION").read_text().strip()=="08ae556289649da3025cc418c9d1d88b023321fb"
+          src=root/"src"
+          (src/"assets").mkdir()
+          for name in ("logo.jpg", "assets/request-brand.jpg", "assets/contract-service.jpg", "assets/contract-job.jpg",
+                       "assets/contract-watermark.jpg", "assets/record-brand.png", "assets/record-key.png"):
+              Image.new("RGB",(72,45),"grey").save(src/name)
+          PY
+      - name: Run document, spreadsheet, presentation and review tests
+        run: |
+          set -euo pipefail
+          command -v officecli
+          test -f "$PROJECT_OFFICE_LETTER_HOME/src/engine.cjs"
+          python3 -m unittest discover -v -s integrations/tests 2>&1 | tee "$RUNNER_TEMP/office-results.txt"
+          if grep -Eiq 'skipped|unexpected success' "$RUNNER_TEMP/office-results.txt"; then exit 1; fi
+          tail -4 "$RUNNER_TEMP/office-results.txt" >> "$GITHUB_STEP_SUMMARY"

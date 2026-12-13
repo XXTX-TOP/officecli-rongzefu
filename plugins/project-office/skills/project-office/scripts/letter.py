@@ -27,7 +27,7 @@ def engine_path():
     return engine
 
 
-def add_photos(data, photos):
+def add_photos(data, photos, *, sheet=False):
     if not photos:
         return
     try:
@@ -35,21 +35,32 @@ def add_photos(data, photos):
     except ImportError as exc:
         raise ValueError("从文件添加现场图片需要 Pillow。") from exc
     groups = data.get("blocks", [])
+    if sheet and (data.get("kind") not in {"突发事件处理记录表", "维改工程需求申请表", "装修施工温馨提示"}
+                  or not isinstance(data.get("sheet"), dict)):
+        raise ValueError("表单照片仅用于突发事件处理记录表、维改工程需求申请表和装修施工温馨提示。")
     size = 0
     for group, name in photos:
-        index = int(group) - 1
-        if not isinstance(groups, list) or not 0 <= index < len(groups) or not isinstance(groups[index], dict):
-            raise ValueError("请按从 1 开始的材料组号指定图片。")
-        pics = groups[index].setdefault("pics", [])
-        if not isinstance(pics, list) or len(pics) >= 2:
-            raise ValueError("每组最多两张照片。")
+        if sheet:
+            pics = data["sheet"].setdefault("photos", [])
+            if not isinstance(pics, list) or len(pics) >= 12:
+                raise ValueError("每张表单最多十二张照片。")
+        else:
+            index = int(group) - 1
+            if not isinstance(groups, list) or not 0 <= index < len(groups) or not isinstance(groups[index], dict):
+                raise ValueError("请按从 1 开始的材料组号指定图片。")
+            pics = groups[index].setdefault("pics", [])
+            if not isinstance(pics, list) or len(pics) >= 2:
+                raise ValueError("每组最多两张照片。")
         path = Path(name)
         length = path.stat().st_size
         size += length
-        if not path.is_file() or length > 20 * 1024**2 or size > 75 * 1024**2:
-            raise ValueError("单张须在 20 MB 内，合计须在 75 MB 内。")
+        limit = 70 if sheet else 75
+        if not path.is_file() or length > 20 * 1024**2 or size > limit * 1024**2:
+            raise ValueError(f"单张须在 20 MB 内，合计须在 {limit} MB 内。")
         with Image.open(path, formats=["PNG", "JPEG"]) as im:
             w, h = im.size
+            if sheet and (w*h > 45000000 or max(w, h) > 30000):
+                raise ValueError("表单照片超过尺寸上限。")
             if im.getexif().get(274) in (5, 6, 7, 8):
                 w, h = h, w
             fmt = im.format.lower()
@@ -58,7 +69,7 @@ def add_photos(data, photos):
         pics.append({"url": url, "w": w, "h": h})
 
 
-def verify_letter(doc, draft, report):
+def verify_letter(engine, doc, draft, report):
     data = json.loads(draft.read_text(encoding="utf-8"))
     with ZipFile(doc) as z:
         if z.testzip():
@@ -72,14 +83,17 @@ def verify_letter(doc, draft, report):
             field in footer for field in (b" PAGE ", b" NUMPAGES ")
         ):
             raise ValueError("未找到预期编号或页码域。")
-        if data["embed"] and sum(name.endswith(".odttf") for name in z.namelist()) != 2:
+        fonts = sum(name.endswith(".odttf") for name in z.namelist())
+        if data.get("typography") or data.get("marks"):
+            verify_render(engine, doc.parent, report["number"])
+        elif fonts != 2 * int(data["embed"]):
             raise ValueError("内嵌字库不完整。")
         expected = 1 + sum(len(block["pics"]) for block in data["blocks"])
         if sum(name.startswith("word/media/") for name in z.namelist()) != expected:
             raise ValueError("照片数量不一致。")
 
 
-def verify_project(engine, folder, kind):
+def verify_render(engine, folder, expected):
     # Reuse the checks shipped with the selected engine. A request has its
     # number in the header and normally has no footer, unlike a contact letter.
     root = engine.parent.parent
@@ -92,7 +106,7 @@ def verify_project(engine, folder, kind):
         [sys.executable, "-I", "-S", verifier, folder], capture_output=True,
         text=True, encoding="utf-8", timeout=120,
     )
-    if check.returncode or check.stdout.strip() != kind:
+    if check.returncode or check.stdout.strip() != expected:
         reason = check.stderr.strip().splitlines()
         raise ValueError("项目文书复核未通过。" + (reason[-1][:220] if reason else "请核对文种。"))
 
@@ -117,6 +131,7 @@ def main():
     parser.add_argument("--data", required=True, type=Path, help="内容 JSON 或桌面草稿")
     parser.add_argument("--out", required=True, type=Path, help="新文件.docx")
     parser.add_argument("--photo", nargs=2, action="append", metavar=("组号", "本机照片"))
+    parser.add_argument("--sheet-photo", type=Path, action="append", help="指定表单用的本地现场照片，可重复")
     parser.add_argument("--case", help="复核记录的稳定标识")
     args = parser.parse_args()
     doc = args.out.absolute()
@@ -132,10 +147,14 @@ def main():
     if project:
         if args.photo:
             raise ValueError("--photo 只适用于工作联系函的材料组。")
+        if args.sheet_photo:
+            add_photos(data, [(None, path) for path in args.sheet_photo], sheet=True)
         if data.get("kind") == "项目请示" and data.get("date") == "" and data.get("showDate", True):
             # An undated request template follows the engine's local calendar.
             del data["date"]
     else:
+        if args.sheet_photo:
+            raise ValueError("工作联系函请使用 --photo 和材料组号。")
         add_photos(data, args.photo)
     payload = json.dumps(data, ensure_ascii=False).encode()
     if len(payload) > LIMIT:
@@ -150,13 +169,13 @@ def main():
         report = json.loads(result.stdout)
         word, saved = Path(folder) / "letter.docx", Path(folder) / "draft.json"
         if project:
-            verify_project(engine, folder, data["kind"])
+            verify_render(engine, folder, data["kind"])
             report["kind"] = data["kind"]
             if data["kind"] == "户内整改日报":
                 # Expose the verified result to callers without a second rounding rule.
                 report["rate"] = json.loads(saved.read_text(encoding="utf-8"))["daily"]["rate"]
         else:
-            verify_letter(word, saved, report)
+            verify_letter(engine, word, saved, report)
         publish([(word, doc), (saved, draft)])
     print(json.dumps(dict(report, word=str(doc), draft=str(draft)), ensure_ascii=False), flush=True)
     check = [sys.executable, HERE / "review.py", "check", doc]
