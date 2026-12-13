@@ -5,6 +5,75 @@ function buildWorkForm(d,api,{items,text,cnDate}){
  const {geo,size,line,family}=api.style(d.kind),subject=api.fileName(d);
  const base={project:true,kind:d.kind,subject,embed:d.embed,geo,size,line,family,items,no:def.code,record:false,header:null,pageStyle:'none',date:''};
  const path=k=>k?'sheet.'+k:'';
+ if(def.schedule){
+  const widths=[2128,2128,2128,2128,geo.width-8512],margin=36;
+  const month=(q.year||'____')+'年'+(q.month||'__')+'月',title=q.headline.trim()||'电梯维保进行中';
+  const para=(s,k='',opts={})=>({text:s,key:k,path:path(k),size:11.5,line:288,before:0,after:0,align:'center',...opts});
+  const cell=(s,k,opts)=>({span:1,paras:[para(s,k,opts)]});
+  const heading=()=>({height:398,cells:['工作时间','维保电梯区域','保养人','本月维保次数','备注'].map(name=>({...cell(name,'',{color:'FFFFFF',bold:true}),fill:'946F5B'}))});
+  const val=(k,placeholder)=>q[k].trim()||placeholder;
+  const content=(s,k,opts={})=>text(s,'wf'+k,{font:'宋体',size:11.5,line:440,indent:0,align:'left',paths:[path(k)],...opts});
+  const intro='您好！为了确保小区的电梯良好运行，便于业主出行，'+val('company','________________')+'将在'+month+'份对'+val('scope','________')+'进行维保，具体安排如下：';
+  const note=val('access','通行安排：________________________________________________________');
+  const reminder=val('remark','维保内容：');
+  const times=n=>n?'第'+(n<=10?' 一二三四五六七八九十'[n]:n)+'次维保':'';
+  const lines=(s,n)=>s.split('\n').reduce((sum,t)=>sum+Math.max(1,Math.ceil(Array.from(t).reduce((v,ch)=>v+(ch.charCodeAt(0)<128 ? .55 : 1),0)/n)),0);
+  const plan=api.visits(q).rows;
+  if(!plan.length)for(let i=0;i<def.capacity;i++)plan.push({i,day:'',area:'',workers:'',n:0});
+  const printRow=r=>{
+   const key='entries.'+r.i+'.';
+   return {height:Math.max(377,80+288*lines(r.workers,8)),area:r.area,cells:[
+    cell(r.day?month+String(Number(r.day)).padStart(2,'0')+'日':'',key+'days'),
+    cell(r.area.replace(/[、，]/g,'\n'),key+'area'),cell(r.workers,key+'workers'),cell(times(r.n)),cell('')]};
+  };
+  const merge=(rows,col,start,end)=>{
+   if(end-start<2)return;
+   const c=rows[start].cells[col];
+   c.down=end-start;c.merge='restart';
+   for(let j=start+1;j<end;j++)rows[j].cells[col]={...cell(''),merge:'continue'};
+  };
+  function pageRows(part){
+   const rows=part.map(printRow);
+   for(let i=0;i<rows.length;){
+    let j=i+1;
+    while(j<rows.length&&rows[i].area&&rows[j].area===rows[i].area)j++;
+    const label=rows[i].cells[1].paras[0],length=lines(label.text,8);
+    if(length>j-i){label.size=10;label.line=224}
+    const needed=80+label.line*length;
+    const spare=needed-rows.slice(i,j).reduce((t,r)=>t+r.height,0);
+    if(spare>0)rows[j-1].height+=spare;
+    merge(rows,1,i,j);i=j;
+   }
+   rows[0].cells[4]=cell(reminder,'remark',{line:420});
+   merge(rows,4,0,rows.length);
+   const extra=80+420*lines(reminder,8)-rows.reduce((s,r)=>s+r.height,0);
+   if(extra>0)for(const r of rows)r.height+=Math.ceil(extra/rows.length);
+   return [heading(),...rows];
+  }
+  const pages=[];
+  for(let at=0;at<plan.length;){
+   let n=Math.min(def.capacity,plan.length-at),batch;
+   for(;n;n--){
+    batch=pageRows(plan.slice(at,at+n));
+    if(batch.reduce((v,r)=>v+r.height,0)<=8420)break;
+   }
+   if(!n)throw Error('单条维保信息或备注过长，请将详细内容另附。');
+   pages.push(batch);at+=n;
+  }
+  pages.forEach((rows,i)=>{
+   content(title+(i?'（续）':''),'headline',{role:'title',size:17.5,bold:true,line:550,indent:3,align:'left',after:170,color:'946F5B',keep:true,together:true,pageBefore:!!i});
+   if(!i){
+    content(val('salutation','尊敬的________：'),'salutation',{left:375,keep:true});
+    content(intro,'company',{indent:2,left:375,after:145,paths:['company','year','month','scope'].map(path),keep:true});
+   }
+   items.push({type:'sheetPage',lift:true,rows,widths,margin,note:'',field:'wfpage',pageBefore:false});
+  });
+  content(note,'access',{before:130,line:405,left:170,keep:true});
+  const left=Math.max(0,geo.width-3000);
+  content(val('issuer','________________'),'issuer',{left,line:385,align:'center',keep:true});
+  content(cnDate(q.day)||'____年__月__日','day',{left,line:385,align:'center'});
+  return {...base,liftPaper:true,header:{branding:true},date:q.day};
+ }
  if(def.resident){
   api.resident.write(d.kind,q,{text,geo,items});
   return {...base,resident:true};
@@ -22,12 +91,13 @@ function buildWorkForm(d,api,{items,text,cnDate}){
   return base;
  }
  const widths={
+  21:[2068,6623],22:[1222,315,2484,1540,3034],
   12:[965,277,1378,965,1193,696,546,463,2771],45:[709,1276,3260,2127,2126,1984,1985,1119],
   46:[1080,900,2709,12,1934,2743],48:[1778,3118,104,1597,8,3475],50:[2235,2599,1795,425,2517],
   57:[2198,2491,5,1941,2743],58:[2198,2491,1946,2743],59:[2198,2491,1946,2743]
  }[id];
  const head=[],data=[],foot=[],margin=84;
- const room=geo.h-geo.printTop-geo.b-330-(def.note?700:0);
+ const room=geo.h-geo.printTop-geo.b-330-(def.note?700:0)-(def.elevator?1540:0);
  const value=s=>s.trim();
  const para=(s,k='',align='center',opts={})=>({text:s,key:k,path:path(k),align,size,line:308,before:0,after:0,...opts});
  const cell=(p,span=1,top=false)=>({paras:Array.isArray(p)?p:[p],span,top});
@@ -131,7 +201,34 @@ function buildWorkForm(d,api,{items,text,cnDate}){
   if(sample)foot.push(pair('contractor','center',1964,[1,2,1,1]),row(1441,[label(labels.engineer),field('engineer',4)],1120),row(1432,[label(labels.quality),field('quality',4)],1120));
   else if(!log)foot.push(pair('contractor','center',1152),pair('engineer','quality',1174));
  }
- if(id===12){
+ function elevatorRows(){
+  const wk=id===21;
+  const heading=(s,key,align,opts={})=>text(s,key,{font:'宋体',size:14,line:560,indent:0,align,keep:true,together:true,...opts});
+  heading(d.kind,'title','center',{role:'title',bold:true,size:22,before:0,after:wk?300:0});
+  const p=(s,k,align='left',opts={})=>para(s,k,align,{line:385,...opts});
+  if(wk){
+   heading('日期：'+(q.day?cnDate(q.day):'　　年　月　日')+'　 公司：'+(q.project.trim()||'　　　　　　')+'　 第 '+(q.week||'　')+' 周',
+    'wfday','center',{size:12,after:80});
+   const answer=(k,h)=>row(h,[cell(p(labels[k],'','center',{line:560})),cell(p(q[k],k))]);
+   data.push(answer('previous',2476),answer('risks',2452));
+   const options=api.riskOptions.map((s,i)=>p((q.evaluation===String(i+1)?'☑':'☐')+' '+s,'evaluation','left',{line:560}));
+   data.push(row(1892,[cell(p(labels.evaluation,'','center',{line:560})),cell(options)]),answer('next',1459));
+   for(const k of ['officer','director']){
+    const date=q[k+'Date'];
+    const sig=p('签名：　　　　　　　　　'+(date?cnDate(date):'　　 年　 月　 日'),k+'Date','right',{bottom:true});
+    foot.push(row(k==='officer'?1584:1288,[cell([p(labels[k]+'：'+q[k],k),sig],2,true)]));
+   }
+  }else{
+   heading((q.year||'　　　')+'年（'+(q.month||'　')+'）月','wfyear','center',{size:15,after:280});
+   head.push(pair('meetingTime','venue',488,[2,1,1,1]),pair('host','recorder',523,[2,1,1,1]));
+   data.push(row(1690,[cell(p('参会人员：'+q.attendees,'attendees'),5,true)]));
+   const topics=Object.entries(api.monthlyTopics).map(([k,label],i)=>p((i+1)+'.'+label+'：'+q[k],k,'left',{after:720}));
+   data.push(row(7499,[cell([p('会议内容：','','left',{after:105}),...topics],5,true)]));
+   foot.push(row(728,[label('备 注'),cell(p(q.remark,'remark'),4)]));
+  }
+ }
+ if(def.elevator)elevatorRows();
+ else if(id===12){
   const date=q.day?cnDate(q.day):'　　年　月　日',time=q.time?q.time.slice(0,2)+'时'+q.time.slice(3)+'分':'　时　分';
   const when=para(date+' '+time,'day','center',{paths:[path('day'),path('time')]});
   head.push(row(643,[label('发生时间',2),cell(when,3),label('发生地点',2),field('place',2)]));
@@ -181,7 +278,24 @@ function buildWorkForm(d,api,{items,text,cnDate}){
    return {...r,height,cells};
   });
   if(sum(rows)>room)throw Error('某一行内容超过整页，请分行或拆分记录。');
-  items.push({type:'sheetPage',field:'wfpage',rows,widths,margin,note:def.note||'',pageBefore:!!items.length});
+  items.push({type:'sheetPage',field:'wfpage',rows,widths,margin,note:def.note||'',pageBefore:!def.elevator&&!!items.length});
+ }
+ if(def.elevator){
+  // Source geometry is retained for ordinary entries. A longer weekly or
+  // monthly record can use another page, never a clipped exact-height row.
+  if(sum(all,'min')>room){
+   const index=data.findIndex(r=>r.min>room);
+   if(index>=0)throw Error('单行内容过长，请移入附件材料，原文仍在编辑区。');
+   const pages=[];let batch=[];
+   for(const r of all){
+    if(batch.length&&sum(batch,'min')+r.min>room){pages.push(batch);batch=[]}
+    batch.push(r);
+   }
+   if(batch.length)pages.push(batch);
+   pages.forEach((part,i)=>{put(part);items[items.length-1].pageBefore=i>0});
+  }else put(all);
+  if(id===22)text('附件材料：'+q.attachment,'wfattachment',{font:'宋体',size:12,line:385,indent:0,align:'left',before:75});
+  return base;
  }
  if(sum(all,'min')<=room&&(!def.capacity||data.length<=def.capacity))put(all);
  else{

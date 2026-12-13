@@ -28,6 +28,13 @@ def verify_daily(q, doc):
     if percent != q["rate"]:
         raise ValueError("日报销项率与累计正式销项和问题数不符")
 
+    for name, total, done in (("open","total","closed"), ("partial","homes","full"), ("urgentOpen","urgentTotal","urgentClosed")):
+        balance = ""
+        if q[total] and q[done] and int(q[done]) <= int(q[total]):
+            balance = str(int(q[total])-int(q[done]))
+        if q[name] != balance:
+            raise ValueError("日报未销项数量不符合总数减已销项数 " + name)
+
     def show(obj, key, size=4):
         if key == "rate":
             return percent or "____%"
@@ -77,12 +84,24 @@ def verify_sheet(d, doc, contents, require):
         header = "".join(ET.fromstring(doc.read("word/header1.xml")).itertext())
         require(d["recordCode"] in header and kind in header, "表单名称或编号不符")
         require(bool(list(root.iter(w+"tbl"))), "缺少原生 Word 表格")
+    elif kind in ("每周电梯安全排查报告", "每月安全调度会议纪要", "电梯月度维保安排表"):
+        tables = list(root.iter(w+"tbl"))
+        require(bool(tables), "电梯表单缺少原生 Word 表格")
+        if kind == "每周电梯安全排查报告":
+            require(kind in contents and len(list(root.iter(w+"tr"))) == 6, "周排查表缺行")
+            require(contents.count("签名") == 2 and contents.count("☑") == int(bool(q["evaluation"])), "评价或手签栏不符")
+        elif kind == "每月安全调度会议纪要":
+            require(kind in contents and len(list(root.iter(w+"tr"))) == 5 and "附件材料" in contents, "月调度表缺行")
+            require(all(str(i)+"." in contents for i in range(1,7)), "六项会议议题不完整")
+        else:
+            require("word/media/paper.svg" in doc.namelist() and "word/media/image1.png" in doc.namelist(), "缺少矢量底图或兼容底图")
+            require(all(k in contents for k in ["工作时间","维保电梯区域","保养人","本月维保次数","备注"]), "维保表头不完整")
     elif kind == "工作报事单":
         require(all(s in contents for s in [kind, "一、现场情况及报事原因", "二、拟实施内容", "三、现场核实及报价", "四、完工检查"]), "报事单标题或小节不完整")
     else:
         titles = {"电梯保养通知": "关于电梯例行保养的通知", "节假日装修停工通知": "假期禁止施工温馨通知"}
         paragraphs = list(root.iter(w+"p"))
-        require(titles.get(kind, kind) in "".join(paragraphs[0].itertext()), "业主通知标题不符")
+        require((q.get("headline", "").strip() or titles.get(kind, kind)) in "".join(paragraphs[0].itertext()), "业主通知标题不符")
         require(paragraphs[-2].find(w+"pPr/"+w+"keepNext") is not None, "通知落款未绑定日期")
         require("".join(paragraphs[-2].itertext()) == (q["issuer"].strip() or "________"), "通知署名不符")
         stamp = "{}年{}月{}日".format(*map(int, q["issued"].split("-"))) if q["issued"] else "____年__月__日"
@@ -92,9 +111,9 @@ def verify_sheet(d, doc, contents, require):
         if "bait" in q:
             require(("园区隐蔽点位已投放" in contents) == (q["bait"] == "yes" and q["phase"] == "done"), "消杀投放状态不符")
         for k, v in q.items():
-            if k.startswith("item") and q.get("show"+k[4:]) == "no":
+            if k == "itemOrder" or (k.startswith("item") and q.get("show"+k[4:]) == "no"):
                 continue
-            if k in ("issuer", "salutation", "place", "company", "phone", "range", "site", "room", "start", "end", "intro", "thanks", "blessing", "access", "cooperate", "cleanup") or k.startswith("item"):
+            if k in ("schedule", "issuer", "salutation", "place", "company", "phone", "range", "site", "room", "start", "end", "intro", "thanks", "blessing", "access", "cooperate", "cleanup") or k.startswith("item"):
                 require(re.sub(r"\s+", "", v) in contents, "业主通知缺少字段 " + k)
 
 
@@ -202,7 +221,7 @@ def verify_project(d, doc, text):
     if d["layout"] == "minutes":
         header = "".join(ET.fromstring(doc.read("word/header1.xml")).itertext())
         require("会议内容记录" in header and d["recordCode"].strip() in header, "会议表页眉错误")
-        require(sum(n.startswith("word/media/") for n in doc.namelist()) == 2 * d["branding"], "会议标识数目错误")
+        require(sum(n.startswith("word/media/") and not n.endswith(".svg") for n in doc.namelist()) == 2 * d["branding"], "会议标识数目错误")
     if d.get("kind") == "户内整改日报":
         verify_daily(d["daily"], doc)
     if d.get("rect"):
@@ -223,7 +242,7 @@ def verify_project(d, doc, text):
         seq = q["serial"].zfill(3) if q["serial"] else "___"
         number = d["number"].strip() or d["dept"].strip() + q["project"].strip() + f"[{year}]{seq}号"
         require(compact(number) == compact(header), "请示文号不符")
-        require(sum(n.startswith("word/media/") for n in doc.namelist()) == int(d["branding"]), "请示标识数量不符")
+        require(sum(n.startswith("word/media/") and not n.endswith(".svg") for n in doc.namelist()) == int(d["branding"]), "请示标识数量不符")
         signature = list(root.iter(w+"p"))[-1]
         alignment = signature.find(".//"+w+"jc")
         require(alignment is not None and alignment.get(w+"val") == "center" and
@@ -328,6 +347,12 @@ def verify(folder):
             if part.endswith((".xml", ".rels")):
                 ET.fromstring(doc.read(part))
         text = "".join(ET.fromstring(doc.read("word/document.xml")).itertext())
+        # SVG is the second representation of an existing drawing, never an extra photo.
+        for part in doc.namelist():
+            if part.endswith(".svg"):
+                svg = ET.fromstring(doc.read(part))
+                if svg.tag != "{http://www.w3.org/2000/svg}svg" or any(el.tag.rsplit("}", 1)[-1] not in ("svg","g","path") for el in svg.iter()):
+                    raise ValueError("矢量底图格式异常")
         verify_fonts(d, doc)
         if d.get("format") == "project-document/v1":
             return verify_project(d, doc, text)
@@ -338,7 +363,7 @@ def verify(folder):
                 raise ValueError("正文或表头与草稿不符")
         if not all(tag in doc.read("word/footer1.xml") for tag in [b" PAGE ", b" NUMPAGES "]):
             raise ValueError("缺失页码")
-        if len([name for name in doc.namelist() if name.startswith("word/media/")]) != 1+sum(len(b["pics"]) for b in d["blocks"]):
+        if len([name for name in doc.namelist() if name.startswith("word/media/") and not name.endswith(".svg")]) != 1+sum(len(b["pics"]) for b in d["blocks"]):
             raise ValueError("图片数量不符")
     return number
 

@@ -7,12 +7,33 @@ function from64(url){
  for(let i=0;i<raw.length;i++)data[i]=raw.charCodeAt(i);
  return data;
 }
-function makeDocx({esc,col,isHeading,picDimensions,levels},{logo,extra,footerXml,readFont,readExtraFont,hasOriginalFang,projectWriter,requestLogo,recordLogos,contractImages}){
-const crcTable=Uint32Array.from({length:256},(_,i)=>{let v=i;for(let j=0;j<8;j++)v=v&1?0xedb88320^(v>>>1):v>>>1;return v>>>0});
+// One lazy slicing-by-eight CRC for both new DOCX output and imported ZIP members.
+// Retain the internal (uncomplemented) state until the ZIP header is written.
+let documentCrcTable;
+function documentCRC(data){
+ let t=documentCrcTable;
+ if(!t){
+  documentCrcTable=t=new Int32Array(2048);
+  for(let i=0;i<256;i++){
+   let c=i;
+   for(let j=0;j<64;j++){
+    c=c&1?0xedb88320^(c>>>1):c>>>1;
+    if((j&7)===7)t[(j>>>3)*256+i]=c;
+   }
+  }
+ }
+ let c=-1,j=0;
+ for(;j+8<=data.length;j+=8){
+  c=t[1792+((c^data[j])&255)]^t[1536+(((c>>>8)^data[j+1])&255)]^t[1280+(((c>>>16)^data[j+2])&255)]^
+   t[1024+((c>>>24)^data[j+3])]^t[768+data[j+4]]^t[512+data[j+5]]^t[256+data[j+6]]^t[data[j+7]];
+ }
+ for(;j<data.length;j++)c=t[(c^data[j])&255]^(c>>>8);
+ return c;
+}
+function makeDocx({esc,col,isHeading,picDimensions,levels},{logo,brandVectors,liftPaper,extra,footerXml,readFont,readExtraFont,hasOriginalFang,projectWriter,requestLogo,recordLogos,contractImages,packageWriter,packedFont}){
 async function zipPayload(data,compress){
  const size=data.length;
- let c=-1;
- for(let i=0;i<data.length;i++)c=crcTable[(c^data[i])&255]^(c>>>8);
+ const c=documentCRC(data);
  if(compress&&typeof CompressionStream!=='undefined'){
   try{
    const stream=new Blob([data]).stream().pipeThrough(new CompressionStream('deflate'));
@@ -70,9 +91,9 @@ function table(widths,rows,height=0,margin=60,borderless=false){
  const grid='<w:tblGrid>'+widths.map(x=>`<w:gridCol w:w="${x}"/>`).join('')+'</w:tblGrid>';
  return '<w:tbl>'+props+grid+rows.map(row=>{
   let i=0;
-  return `<w:tr><w:trPr>${row.split?'':'<w:cantSplit/>'}<w:trHeight w:val="${row.height||height}" w:hRule="atLeast"/>${row.repeat?'<w:tblHeader/>':''}</w:trPr>`+row.map(([contents,span=1,top=false])=>{
+  return `<w:tr><w:trPr>${row.split?'':'<w:cantSplit/>'}<w:trHeight w:val="${row.height||height}" w:hRule="atLeast"/>${row.repeat?'<w:tblHeader/>':''}</w:trPr>`+row.map(([contents,span=1,top=false,merge,fill])=>{
    const cw=widths.slice(i,i+span).reduce((v,n)=>v+n,0);i+=span;
-   return `<w:tc><w:tcPr><w:tcW w:w="${cw}" w:type="dxa"/>${span>1?'<w:gridSpan w:val="'+span+'"/>':''}<w:vAlign w:val="${top?'top':'center'}"/></w:tcPr>${contents}</w:tc>`;
+   return `<w:tc><w:tcPr><w:tcW w:w="${cw}" w:type="dxa"/>${span>1?'<w:gridSpan w:val="'+span+'"/>':''}${merge?'<w:vMerge w:val="'+merge+'"/>':''}${fill?'<w:shd w:val="clear" w:fill="'+fill+'"/>':''}<w:vAlign w:val="${top?'top':'center'}"/></w:tcPr>${contents}</w:tc>`;
   }).join('')+'</w:tr>';
  }).join('')+'</w:tbl>';
 }
@@ -85,10 +106,20 @@ function embeddedFace(i,guid,source,cache,personal=false){
  const ready=(async()=>{
   const raw=personal?await readExtraFont(fmt.faces.get('fang')):source;
   if(personal&&!raw)throw Error('个人仿宋文件不可用，请重新导入并核对。');
+  if(!raw&&packedFont)return packedFont(i,guid);
   const data=raw?new Uint8Array(raw):await readFont(i);
   const key=guid.replace(/-/g,'').match(/../g).reverse().map(h=>parseInt(h,16));
+  // A signed desktop package can supply the final ZIP member directly.
+  // Never apply this shortcut to a font selected by the user.
+  if(!packageWriter&&data.length>32&&data[0]===70&&data[1]===68&&data[2]===70&&data[3]===49){
+   const header=new DataView(data.buffer,data.byteOffset,32),size=header.getUint32(4,true);
+   const packed=data.subarray(32);
+   if(!size||size>20000000||key.some((b,j)=>b!==data[16+j])||
+      (~documentCRC(packed)>>>0)!==header.getUint32(12,true))throw Error('内置字体校验失败，请检查软件安装。');
+   return {c:~header.getUint32(8,true),method:8,size,packed};
+  }
   for(let j=0;j<32;j++)data[j]^=key[j%16];
-  return zipPayload(data,true);
+  return packageWriter?data:zipPayload(data,true);
  })();
  if(!cache)return ready;
  fontCache[i]={source,personal,ready};
@@ -118,11 +149,15 @@ async function addFonts(files,links,nativeSong,m){
   const guid=row.sha.slice(0,32).toUpperCase().replace(/(.{8})(.{4})(.{4})(.{4})(.{12})/,'$1-$2-$3-$4-$5');
   fonts.push([row.cn,row.en,guid,row]);
  }
+ // Prepare the two base faces concurrently. Extra personal selections are
+ // streamed one at a time and never cached beyond the lifetime of this export.
+ const primary=await Promise.all(fonts.slice(0,2).map(([, ,guid],i)=>
+  embeddedFace(i,guid,i?nativeSong:null,i===0||!ownSong,i===0&&ownFang)));
  for(const [i,[name,alt,guid,row]] of fonts.entries()){
   const source=row?await readExtraFont(row):i===1?nativeSong:null;
   if(row&&!source)continue;
   const id=i+1,path='fonts/font'+id+'.odttf';
-  files.push(['word/'+path,await embeddedFace(i,guid,source,!row&&!(i===1&&ownSong),i===0&&ownFang)]);rs.push([id,'font',path]);
+  files.push(['word/'+path,row?await embeddedFace(i,guid,source,false):primary[i]]);rs.push([id,'font',path]);
   table.push('<w:font w:name="'+name+'"><w:altName w:val="'+alt+'"/><w:family w:val="roman"/><w:embedRegular r:id="rId'+id+'" w:fontKey="{'+guid+'}" w:subsetted="0"/></w:font>');
  }
  links.push([links.length+1,'fontTable','fontTable.xml']);
@@ -139,10 +174,22 @@ return async function docx(m,nativeSong=null){
   const id=owner.length+1,ext=url.startsWith('data:image/png;')?'png':'jpeg',path='media/image'+id+'.'+ext;
   const x=Math.round(w*12700),y=Math.round(h*12700);
   files.push(['word/'+path,from64(url)]);owner.push([id,'image',path]);
-  return `<w:r><w:drawing><wp:inline distT="0" distB="0" distL="0" distR="0"><wp:extent cx="${x}" cy="${y}"/><wp:docPr id="${id}" name="图片 ${id}" descr="${description||(id===4?'北方物业':'函件插图')}"/><wp:cNvGraphicFramePr><a:graphicFrameLocks noChangeAspect="1"/></wp:cNvGraphicFramePr><a:graphic><a:graphicData uri="${dns}picture"><pic:pic><pic:nvPicPr><pic:cNvPr id="${id}" name="Image ${id}"/><pic:cNvPicPr/></pic:nvPicPr><pic:blipFill><a:blip r:embed="rId${id}"/><a:stretch><a:fillRect/></a:stretch></pic:blipFill><pic:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="${x}" cy="${y}"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></pic:spPr></pic:pic></a:graphicData></a:graphic></wp:inline></w:drawing></w:r>`;
+  // Every supported Office reader keeps its baseline PNG/JPEG. Newer
+  // renderers can select the vector through the standard SVG extension.
+  const variant=description==='维保通知底图'?'paper':description==='金钥匙标识'?'seal':
+   description==='北方物业'?(m.record?'gold':'color'):!description&&url===logo&&id===4?'color':'';
+  let blip='<a:blip r:embed="rId'+id+'"/>';
+  if(variant&&brandVectors?.[variant]){
+   const sid=owner.length+1,svg='media/'+variant+'.svg';
+   files.push(['word/'+svg,brandVectors[variant]]);owner.push([sid,'image',svg]);
+   blip='<a:blip r:embed="rId'+id+'"><a:extLst><a:ext uri="{96DAC541-7B7A-43D3-8B79-37D633B846F1}">'+
+    '<asvg:svgBlip xmlns:asvg="http://schemas.microsoft.com/office/drawing/2016/SVG/main" r:embed="rId'+sid+'"/>'+
+    '</a:ext></a:extLst></a:blip>';
+  }
+  return `<w:r><w:drawing><wp:inline distT="0" distB="0" distL="0" distR="0"><wp:extent cx="${x}" cy="${y}"/><wp:docPr id="${id}" name="图片 ${id}" descr="${description||(id===4?'北方物业':'函件插图')}"/><wp:cNvGraphicFramePr><a:graphicFrameLocks noChangeAspect="1"/></wp:cNvGraphicFramePr><a:graphic><a:graphicData uri="${dns}picture"><pic:pic><pic:nvPicPr><pic:cNvPr id="${id}" name="Image ${id}"/><pic:cNvPicPr/></pic:nvPicPr><pic:blipFill>${blip}<a:stretch><a:fillRect/></a:stretch></pic:blipFill><pic:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="${x}" cy="${y}"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></pic:spPr></pic:pic></a:graphicData></a:graphic></wp:inline></w:drawing></w:r>`;
  }
  if(m.project){
-  for(const part of projectWriter(m,{fmt,p,textP,run,font,table,imageRun,requestLogo,recordLogos,contractImages,rels,files,links,xml,ns}))parts.push(part);
+  for(const part of projectWriter(m,{fmt,p,textP,run,font,table,imageRun,liftPaper:m.liftPaper?liftPaper():null,requestLogo,recordLogos,contractImages,rels,files,links,xml,ns}))parts.push(part);
  }else{
  const fsmall=font('宋体',10);
  parts.push(p(imageRun(logo,1027430/12700,295910/12700),{line:680,auto:true,keep:true,f:fsmall,border:'<w:pBdr><w:bottom w:val="single" w:sz="6" w:space="6" w:color="000000"/></w:pBdr>'}));
@@ -204,8 +251,8 @@ return async function docx(m,nativeSong=null){
  if(id)types.push(['header1','header']);
  if(m.listCount)types.push(['numbering','numbering']);
  if(m.embed)types.push(['fontTable','fontTable']);
- files.unshift(['[Content_Types].xml',xml+'<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="odttf" ContentType="application/vnd.openxmlformats-officedocument.obfuscatedFont"/><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Default Extension="jpeg" ContentType="image/jpeg"/><Default Extension="png" ContentType="image/png"/>'+types.map(([name,type])=>`<Override PartName="/word/${name}.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.${type}+xml"/>`).join('')+'</Types>']);
- return zip(files);
+ files.unshift(['[Content_Types].xml',xml+'<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="svg" ContentType="image/svg+xml"/><Default Extension="odttf" ContentType="application/vnd.openxmlformats-officedocument.obfuscatedFont"/><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Default Extension="jpeg" ContentType="image/jpeg"/><Default Extension="png" ContentType="image/png"/>'+types.map(([name,type])=>`<Override PartName="/word/${name}.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.${type}+xml"/>`).join('')+'</Types>']);
+ return packageWriter?packageWriter(files):zip(files);
 }
 }
-if(typeof module!=='undefined')module.exports=makeDocx;
+if(typeof module!=='undefined'){module.exports=makeDocx;module.exports.crc=documentCRC}
