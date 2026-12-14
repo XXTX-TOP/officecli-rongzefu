@@ -20,11 +20,25 @@ def engine_path():
     # Never search the input directory or take executable paths from a draft.
     bundled = HERE.parent / "engine"
     default = Path.home() / "Documents" / "letter-assistant"
-    root = bundled if bundled.is_dir() else Path(os.getenv("PROJECT_OFFICE_LETTER_HOME", default)).expanduser()
+    portable = Path.home() / ".agents/skills/work-contact-letter/engine"
+    if bundled.is_dir():
+        root = bundled
+    elif "PROJECT_OFFICE_LETTER_HOME" in os.environ:
+        root = Path(os.environ["PROJECT_OFFICE_LETTER_HOME"]).expanduser()
+    else:
+        root = default if (default / "src/engine.cjs").is_file() else portable
     engine = root / "src/engine.cjs"
     if not engine.is_absolute() or not engine.is_file():
         raise ValueError("找不到工作联系函助手引擎，请将 PROJECT_OFFICE_LETTER_HOME 指向受信任的 1.1.0 以上源码绝对目录。")
     return engine
+
+
+def script_path(engine, name):
+    root = engine.parent.parent
+    script = root / "skills/work-contact-letter/scripts" / name
+    if root.name == "engine" and not script.is_file():
+        script = root.parent / "scripts" / name
+    return script
 
 
 def add_photos(data, photos, *, sheet=False):
@@ -99,11 +113,7 @@ def verify_letter(engine, doc, draft, report):
 
 
 def verifier_path(engine):
-    root = engine.parent.parent
-    verifier = root / "skills/work-contact-letter/scripts/verify.py"
-    if root.name == "engine" and not verifier.is_file():
-        verifier = root.parent / "scripts/verify.py"
-    return verifier
+    return script_path(engine, "verify.py")
 
 
 def verify_render(engine, folder, expected):
@@ -151,6 +161,8 @@ def main():
     data = json.loads(args.data.read_text(encoding="utf-8-sig"))
     if not isinstance(data, dict):
         raise ValueError("请用 JSON 对象填写文书。")
+    if data.get("format") == "project-template/v1":
+        raise ValueError("请先用 templates.py preset open 从模板新建草稿，补充本次资料后再出稿。")
     project = data.get("format") == "project-document/v1"
     if project:
         if args.photo:
@@ -182,7 +194,8 @@ def main():
             if data["kind"] == "户内整改日报":
                 # Expose the verified result to callers without a second rounding rule.
                 daily = json.loads(saved.read_text(encoding="utf-8"))["daily"]
-                for key in ("rate", "open", "partial", "urgentOpen"):
+                for key in ("rate", "open", "partial", "urgentOpen", "urgentPartial",
+                            "urgentRate", "urgentHomeRate", "soldRate", "unsoldRate"):
                     if key in daily:
                         report[key] = daily[key]
         else:

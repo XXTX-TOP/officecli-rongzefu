@@ -24,11 +24,15 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
-      # Minimal snapshot from letter-assistant. Keep it separate from the
-      # published plugin and use only generated pictures in test documents.
+      # Pin the same public engine as the desktop and portable template tools.
+      # CI outputs contain synthetic examples only. Never fetch private fonts.
       - uses: actions/checkout@v4
         with:
-          ref: 132000123b67896e81872fc0c781f14e7a9a4608
+          repository: XXTX-TOP/letter-assistant
+          ref: a5fe13ec6b11e3ea3c47b602a90dedc4ddf163be
+          sparse-checkout: |
+            src
+            skills/work-contact-letter/scripts
           path: .letter-engine
           persist-credentials: false
       - uses: actions/setup-python@v5
@@ -41,7 +45,7 @@ jobs:
         run: |
           set -euo pipefail
           test "$RUNNER_ENVIRONMENT" = github-hosted
-          echo "本次 Office 插件提交 ${GITHUB_SHA}，公文引擎 $(cat "$PROJECT_OFFICE_LETTER_HOME/LETTER_REVISION")" >> "$GITHUB_STEP_SUMMARY"
+          echo "本次 Office 插件提交 ${GITHUB_SHA}，公文引擎 $(git -C "$PROJECT_OFFICE_LETTER_HOME" rev-parse HEAD)" >> "$GITHUB_STEP_SUMMARY"
           dotnet publish src/officecli/officecli.csproj -c Release -r linux-x64 -o "$RUNNER_TEMP/office" --nologo
           echo "$RUNNER_TEMP/office" >> "$GITHUB_PATH"
           bash scripts/rzf-install-engines
@@ -53,9 +57,10 @@ jobs:
           from PIL import Image
           import os
           root=Path(os.environ["PROJECT_OFFICE_LETTER_HOME"])
-          assert (root/"LETTER_REVISION").read_text().strip()=="155d1536c89646f57f569c2d2241094517db5cd3"
+          assert (root/"src/template-preset.js").is_file()
+          assert (root/"skills/work-contact-letter/scripts/word_template.py").is_file()
           src=root/"src"
-          (src/"assets").mkdir()
+          (src/"assets").mkdir(exist_ok=True)
           import json
           line='<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 72 45"><path d="M1 1 L30 40" stroke="black"/></svg>'
           (src/"assets/brand-vectors.json").write_text(json.dumps(dict.fromkeys(("color","gold","seal","paper"),line)))
