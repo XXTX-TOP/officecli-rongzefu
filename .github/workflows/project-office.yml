@@ -50,25 +50,15 @@ jobs:
           echo "$RUNNER_TEMP/office" >> "$GITHUB_PATH"
           bash scripts/rzf-install-engines
           echo "$HOME/.local/share/officecli-rzf/engines/bin" >> "$GITHUB_PATH"
-      - name: Generate logos and sample images inside the runner
+      - name: Verify unmodified public artwork and template engine
         run: |
-          python3 - <<'PY'
-          from pathlib import Path
-          from PIL import Image
-          import os
-          root=Path(os.environ["PROJECT_OFFICE_LETTER_HOME"])
-          assert (root/"src/template-preset.js").is_file()
-          assert (root/"skills/work-contact-letter/scripts/word_template.py").is_file()
-          src=root/"src"
-          (src/"assets").mkdir(exist_ok=True)
-          import json
-          line='<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 72 45"><path d="M1 1 L30 40" stroke="black"/></svg>'
-          (src/"assets/brand-vectors.json").write_text(json.dumps(dict.fromkeys(("color","gold","seal","paper"),line)))
-          Image.new("RGB",(72,100),"white").save(src/"assets/lift-paper.png")
-          for name in ("logo.jpg", "assets/request-brand.jpg", "assets/contract-service.jpg", "assets/contract-job.jpg",
-                       "assets/contract-watermark.jpg", "assets/record-brand.png", "assets/record-key.png"):
-              Image.new("RGB",(72,45),"grey").save(src/name)
-          PY
+          set -euo pipefail
+          cd "$PROJECT_OFFICE_LETTER_HOME"
+          # The letter verifier checks the exact raster and vector pair shipped
+          # with this pinned release. User photos stay synthetic in the tests.
+          test -s src/logo.jpg && test -s src/assets/brand-vectors.json
+          test -s src/template-preset.js && test -s skills/work-contact-letter/scripts/word_template.py
+          git diff --exit-code -- src skills/work-contact-letter/scripts
       - name: Run document, spreadsheet, presentation and review tests
         run: |
           set -euo pipefail
