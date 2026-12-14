@@ -29,7 +29,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           repository: XXTX-TOP/letter-assistant
-          ref: undefined
+          ref: 1bef2e81b6fa36168be67335f63338459296a882
           sparse-checkout: |
             src
             skills/work-contact-letter/scripts
