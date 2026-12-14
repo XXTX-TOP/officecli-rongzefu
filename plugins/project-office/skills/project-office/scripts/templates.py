@@ -7,10 +7,11 @@ import sys
 from letter import engine_path, script_path
 
 USAGE = """用法
-  templates.py word inspect 原稿.docx [--blocks]
+  templates.py word inspect 原稿.docx [--suggest] [--blocks]
   templates.py word make 原稿.docx [--map 位置.json] --out 空白.dotx
   templates.py word fill 空白.dotx --values 本次.json --out 填报.docx
-  templates.py preset list
+  templates.py preset list [--details]
+  templates.py preset describe 文种
   templates.py preset new 文种 新草稿.json
   templates.py preset make 草稿.json 我的.模板.json 模板名 [--organization] [--wording] [--no-rows]
   templates.py preset open 我的.模板.json 新草稿.json"""

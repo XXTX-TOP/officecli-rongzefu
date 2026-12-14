@@ -6,7 +6,7 @@
 
 ### 原版 Word 固定版式
 
-1. 先运行 `python3 scripts/templates.py word inspect 原稿.docx`。已有 `{{字段名}}` 会列出对应次数。按需追加 `--blocks` 在本机核对文字位置。每个位置的 `id` 仅对应本次原件，排版变更后重新检查。
+1. 先运行 `python3 scripts/templates.py word inspect 原稿.docx --suggest`。核对 `suggestions` 中的候选，删除不需要的位置，调整会变化的字段名称。序号表按列名和行号区分，签到及手签区不自动填。已有 `{{字段名}}` 会列出对应次数。按需追加 `--blocks` 在本机核对文字位置。每个位置的 `id` 仅对应本次原件，排版变更后重新检查。
 2. 原稿没有标记时，列出明确的映射，核对重复内容、空白表格和手签区。未指定出现次序的重复原文会停止。只有确认全部联动时才用 `"all":true`。原有批注、页眉页脚、图片和文件属性均可能保留，转交模板前检查旧姓名、楼栋、电话、签章和修订痕迹。
 3. 用下列命令分别另存空白模板与可编辑填报件。已经有标记的原稿可省略 `--map`。填写值全部用字符串，空白项传空串，编号保留前导零。以本次原稿检查填写处并复检填报件。
 
@@ -27,6 +27,7 @@ python3 scripts/review.py check 填报.docx
 
 ```sh
 python3 scripts/templates.py preset list
+python3 scripts/templates.py preset describe 户内整改日报
 python3 scripts/templates.py preset new 户内整改日报 初始草稿.json
 python3 scripts/templates.py preset make 已核对草稿.json 我的日报.模板.json 门窗日报 --organization
 python3 scripts/templates.py preset open 我的日报.模板.json 今日草稿.json

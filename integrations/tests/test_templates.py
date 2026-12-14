@@ -37,6 +37,8 @@ class TemplateTests(unittest.TestCase):
               <w:p><w:r><w:t>编号：演示</w:t></w:r><w:r><w:t>编号</w:t></w:r></w:p>
               <w:p><w:r><w:t>回执：演示编号</w:t></w:r></w:p><w:sectPr/></w:body></w:document>""")
         old = source.read_bytes()
+        suggested = json.loads(self.invoke("word", "inspect", source, "--suggest"))
+        self.assertEqual(suggested["suggestions"], [])
         rules = [{"name": "编号", "find": "演示编号", "all": True}]
         (self.root/"map.json").write_text(json.dumps(rules))
         result = self.invoke("word", "make", source, "--map", "map.json", "--out", "new.dotx")
@@ -58,6 +60,9 @@ class TemplateTests(unittest.TestCase):
         for kind in ("工作联系函", "电梯保养通知",
                      "工作日报", "人员分工", "会议纪要", "户内整改日报", "考核单", "工程维改工作报告"):
             self.assertIn(kind, names)
+        detail = json.loads(self.invoke("preset", "describe", "户内整改日报"))
+        self.assertEqual({row["key"] for row in detail["ratios"]},
+                         {"rate", "urgentRate", "urgentHomeRate", "soldRate", "unsoldRate"})
         self.invoke("preset", "new", "户内整改日报", "base.json")
         original = json.loads((self.root/"base.json").read_text())
         original["daily"].update(project="合成项目", total="23", closed="5",
