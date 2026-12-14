@@ -98,6 +98,61 @@ class TemplateTests(unittest.TestCase):
         self.invoke("preset", "new", "不存在的文种", "wrong.json", ok=False)
         self.assertFalse((self.root/"wrong.json").exists())
 
+    def test_library_describes_saved_layout_and_columns_without_values(self):
+        self.library.mkdir()
+        self.invoke("preset", "new", "会议纪要", "minute.json")
+        draft = self.root / "minute.json"
+        item = json.loads(draft.read_bytes())
+        item.update(layout="brief", grid="custom", headers=["材料", "数量", "型号"],
+                    body="模拟会议内容", venue="模拟地点", rows=[["模拟材料", "15", "模拟型号"]])
+        draft.write_text(json.dumps(item))
+        template = self.library / "例会.模板.json"
+        self.invoke("preset", "make", draft, template, "例会", "--wording", "--organization")
+        before = template.read_bytes()
+        info = json.loads(self.invoke("library", "inspect", "例会"))
+        direct = json.loads(self.invoke("preset", "inspect", template))
+        self.assertEqual(info["details"], direct["details"])
+        self.assertEqual(info["options"], direct["options"])
+        self.assertEqual(info["details"]["layout"], "纪要式")
+        self.assertEqual(info["details"]["columns"], {"0": "材料", "1": "数量", "2": "型号"})
+        self.assertNotIn("模拟", json.dumps(info, ensure_ascii=False))
+        self.assertEqual(template.read_bytes(), before)
+        self.invoke("library", "open", "例会", "copy.json")
+        opened = json.loads((self.root / "copy.json").read_bytes())
+        self.assertEqual(opened["headers"], item["headers"])
+        self.assertEqual(opened["body"], item["body"])
+        self.assertEqual(opened["venue"], item["venue"])
+        self.assertEqual(opened["rows"], [["", "", ""]])
+
+    def test_legacy_preset_cannot_write_and_word_still_works(self):
+        self.library.mkdir()
+        self.make_word_template().rename(self.library / "现场记录.dotx")
+        self.invoke("preset", "new", "户内整改日报", "daily.json")
+        self.invoke("preset", "make", "daily.json", self.library / "日报.模板.json", "日报")
+        # Simulate the old command dispatch without downloading another engine.
+        # It would write a draft if the adapter sent an unguarded open command.
+        legacy = self.root / "legacy"
+        (legacy / "src").mkdir(parents=True)
+        (legacy / "src/engine.cjs").touch()
+        scripts = legacy / "skills/work-contact-letter/scripts"
+        scripts.mkdir(parents=True)
+        (scripts / "preset.cjs").write_text("""
+          const [action,source,out] = process.argv.slice(2);
+          if (action === 'open') require('node:fs').writeFileSync(out, '{}');
+          else process.exitCode = 1;
+        """)
+        origin = Path(self.env["PROJECT_OFFICE_LETTER_HOME"]) / "skills/work-contact-letter/scripts"
+        (scripts / "word_template.py").write_bytes((origin / "word_template.py").read_bytes())
+        self.env["PROJECT_OFFICE_LETTER_HOME"] = str(legacy)
+        for mode, name in (("library", "日报"), ("preset", self.library / "日报.模板.json")):
+            result = subprocess.run([sys.executable, "-B", SCRIPT, mode, "open", name, "wrong.json"],
+                                    cwd=self.root, env=self.env, capture_output=True, text=True, timeout=30)
+            self.assertNotEqual(result.returncode, 0)
+            self.assertIn("请更新文书助手", result.stderr)
+            self.assertFalse((self.root / "wrong.json").exists())
+        info = json.loads(self.invoke("library", "inspect", "现场记录"))
+        self.assertEqual(info["details"]["fields"], {"编号": 2})
+
     def test_library_filters_and_fills_the_named_original(self):
         self.assertEqual(json.loads(self.invoke("library", "list")), [])
         self.assertFalse(self.library.exists())

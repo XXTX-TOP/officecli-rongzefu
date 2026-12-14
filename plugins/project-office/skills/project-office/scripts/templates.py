@@ -6,7 +6,6 @@ import shutil
 import stat
 import subprocess
 import sys
-import tempfile
 import unicodedata
 
 from letter import engine_path, script_path
@@ -17,6 +16,7 @@ USAGE = """用法
   templates.py word fill 空白.dotx --values 本次.json --out 填报.docx
   templates.py preset list [--details]
   templates.py preset describe 文种
+  templates.py preset inspect 文件.模板.json
   templates.py preset new 文种 新草稿.json
   templates.py preset make 草稿.json 我的.模板.json 模板名 [--organization] [--wording] [--no-rows]
   templates.py preset open 我的.模板.json 新草稿.json
@@ -33,11 +33,25 @@ def command(mode):
     word = mode == "word"
     tool = script_path(engine_path(), "word_template.py" if word else "preset.cjs")
     if not tool.is_file():
-        raise ValueError("请先更新受信任的文书助手至 1.6.7 或更高版本。")
+        raise ValueError("请先更新受信任的文书助手，原稿工具需 1.6.7 起，内置模板需 1.6.8 起。")
     # The fixed script and command come before all user-supplied arguments.
     if word:
         return [sys.executable, "-I", "-S", "-X", "utf8", tool]
-    return [shutil.which("node") or Path.home() / ".local/bin/node", tool]
+    # A pre-library engine refuses this first argument before it can open or
+    # save any draft. No separate version probe or second Node process.
+    return [shutil.which("node") or Path.home() / ".local/bin/node", tool, "--require-library"]
+
+
+def execute(mode, *args, capture=False):
+    result = subprocess.run([*command(mode), *args], timeout=150,
+                            stdout=subprocess.PIPE if capture else None,
+                            stderr=subprocess.PIPE if mode == "preset" else None)
+    if mode == "preset" and result.returncode == 1:
+        raise ValueError("当前引擎不支持通用模板检查，请更新文书助手至 1.6.8 或更高版本。Word 原稿仍可单独使用。")
+    if result.stderr:
+        sys.stderr.write(result.stderr.decode("utf-8", errors="replace"))
+    result.check_returncode()
+    return result.stdout
 
 
 def key(text):
@@ -113,23 +127,6 @@ def choose(rows, query):
     raise ValueError("未找到模板，请用 library list 检查名称和目录。")
 
 
-def inspect_template(row, source, engine):
-    def call(*args):
-        return subprocess.run([*engine, *args], timeout=150, check=True, stdout=subprocess.PIPE).stdout
-
-    if row["type"] == "word":
-        return {**row, "details": json.loads(call("inspect", source))}
-    # Let the same engine that creates new drafts validate this preset. Do not
-    # return the draft, which may include project names or saved wording.
-    with tempfile.TemporaryDirectory() as folder:
-        draft = Path(folder) / "blank.json"
-        call("open", source, draft)
-        doc = json.loads(draft.read_bytes())
-        kind = "工作联系函" if doc.get("version") == 1 else doc["kind"]
-    options = json.loads(source.read_bytes())["options"]
-    return {**row, "details": json.loads(call("describe", kind)), "options": options}
-
-
 def library(args):
     if not args or args[0] not in ("list", "inspect", "open", "fill"):
         raise ValueError(USAGE)
@@ -145,9 +142,10 @@ def library(args):
     source = root / row["path"]
     if source.resolve(strict=True) != source or not source.is_file():
         raise ValueError("模板路径已变化，请重新查询。")
-    engine = command(row["type"])
     if action == "inspect" and len(rest) == 1:
-        print(json.dumps(inspect_template(row, source, engine), ensure_ascii=False))
+        data = json.loads(execute(row["type"], "inspect", source, capture=True))
+        info = {"details": data} if row["type"] == "word" else {"details": data["details"], "options": data["options"]}
+        print(json.dumps({**row, **info}, ensure_ascii=False))
         return 0
     if action == "open" and len(rest) == 2:
         if row["type"] != "preset":
@@ -157,7 +155,8 @@ def library(args):
             raise ValueError("请用 library open 从内置模板新建草稿。")
     else:
         raise ValueError(USAGE)
-    return subprocess.run([*engine, action, source, *rest[1:]], timeout=150).returncode
+    execute(row["type"], action, source, *rest[1:])
+    return 0
 
 
 def main(args):
@@ -168,7 +167,8 @@ def main(args):
         return library(args[1:])
     if args[0] not in ("word", "preset"):
         raise ValueError(USAGE)
-    return subprocess.run([*command(args[0]), *args[1:]], timeout=150).returncode
+    execute(*args)
+    return 0
 
 
 if __name__ == "__main__":
