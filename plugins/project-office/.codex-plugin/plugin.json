@@ -1,13 +1,13 @@
 {
   "name": "project-office",
-  "version": "1.4.2",
+  "version": "1.4.3",
   "description": "Prepare reusable Word templates from originals or built-in document types, and create and review Word, Excel and PowerPoint files using project evidence and local OfficeCLI.",
   "author": {"name": "XXTX-TOP"},
   "repository": "https://github.com/XXTX-TOP/officecli-rongzefu",
   "skills": "./skills/",
   "interface": {
     "displayName": "项目 Office 工作助手",
-    "shortDescription": "复用 Word 原稿和各文种模板，制作、核对 Word、Excel、PPT，按项目生成函件、通知、日报和表单。",
+    "shortDescription": "按名称跨项目复用 Word 原稿和文种模板，制作、核对 Word、Excel、PPT，按项目生成函件、通知、日报和表单。",
     "category": "Productivity",
     "defaultPrompt": ["把这份 Word 的变化项做成可复用模板，保留固定版式，生成空白模板和一份测试填报件", "把明细和照片整理成可筛选的分类台账", "将核实的数据做成可编辑的汇报图表"]
   }
