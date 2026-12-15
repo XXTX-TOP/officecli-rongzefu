@@ -1,6 +1,6 @@
 {
   "name": "project-office",
-  "version": "1.4.3",
+  "version": "1.4.4",
   "description": "Prepare reusable Word templates from originals or built-in document types, and create and review Word, Excel and PowerPoint files using project evidence and local OfficeCLI.",
   "author": {"name": "XXTX-TOP"},
   "repository": "https://github.com/XXTX-TOP/officecli-rongzefu",

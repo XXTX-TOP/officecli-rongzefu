@@ -2,13 +2,12 @@
 import json
 import os
 from pathlib import Path
-import shutil
 import stat
 import subprocess
 import sys
 import unicodedata
 
-from letter import engine_path, script_path
+from letter_engine import locate
 
 USAGE = """用法
   templates.py word inspect 原稿.docx [--suggest] [--blocks]
@@ -29,21 +28,8 @@ USAGE = """用法
 可用 PROJECT_OFFICE_TEMPLATE_HOME 指定其他绝对目录。"""
 
 
-def command(mode):
-    word = mode == "word"
-    tool = script_path(engine_path(), "word_template.py" if word else "preset.cjs")
-    if not tool.is_file():
-        raise ValueError("请先更新受信任的文书助手，原稿工具需 1.6.7 起，内置模板需 1.6.8 起。")
-    # The fixed script and command come before all user-supplied arguments.
-    if word:
-        return [sys.executable, "-I", "-S", "-X", "utf8", tool]
-    # A pre-library engine refuses this first argument before it can open or
-    # save any draft. No separate version probe or second Node process.
-    return [shutil.which("node") or Path.home() / ".local/bin/node", tool, "--require-library"]
-
-
 def execute(mode, *args, capture=False):
-    result = subprocess.run([*command(mode), *args], timeout=150,
+    result = subprocess.run([*locate().template_command(mode), *args], timeout=150,
                             stdout=subprocess.PIPE if capture else None,
                             stderr=subprocess.PIPE if mode == "preset" else None)
     if mode == "preset" and result.returncode == 1:

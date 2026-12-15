@@ -1,5 +1,20 @@
 # 用工作联系函助手生成项目文书
 
+## 本机引擎检查
+
+在本技能目录运行下列命令。查询时不需要提供草稿、原件或照片。
+
+```sh
+python3 scripts/letter.py --engine-info
+```
+
+- 优先使用 `PROJECT_OFFICE_LETTER_HOME` 指定的受信任绝对目录。可指定源码根目录、完整离线插件解压目录或其中的 `skills/work-contact-letter` 目录。指定目录有误时先核对路径，程序不会转用另一套引擎。
+- 未指定时依次查找本技能附带的引擎、`~/Documents/letter-assistant` 源码、`~/.agents/skills/work-contact-letter` 离线技能。配套脚本取自选定的安装目录。不要把不同版本的源码和离线引擎装到同一技能目录。
+- `origin` 表示来源，`layout` 区分源码和离线包。`version` 来自文书助手的插件清单。单独复制的技能或精简源码缺少清单时显示 `null`。`verifierFile` 和 `wordTemplateFile` 表示相应脚本是否存在。`presetLibrary` 为真表示本机已用带版本保护的只读命令取得内置文种清单。为假时核对 Node.js、版本和安装包完整性。原稿工具可以独立使用。
+- 普通联系函沿用 1.1.0 起的草稿格式。原有会议纪要等文种从 1.3.0 起可用，项目请示从 1.4.0 起，户内整改日报从 1.5.0 起。新版专用字段、模板和照片检查以所选引擎及同包复核程序为准。旧版精简源码无清单且无复核脚本时，仅为普通无样式函件保留基础检查，回执中标记为 `verificationMode: legacy`。使用同包复核程序时标记为 `verificationMode: engine`。
+- 使用 `--data` 与 `--out` 出稿时，程序先检查生成的 Word 与草稿，再另存到未使用过的两个文件名。OfficeCLI 对 Word 副本完成项目检查后，程序再次逐字节核对成稿和草稿。首行 JSON 中的 `engineVersion`、`pairVerified`、`reviewPassed` 分别记录文书引擎版本、文件复核和项目检查结果。若 `reviewPassed` 为假，命令返回非零，已保存的两份文件保留，按随附结果排查后再复检。复核期间任一文件发生内容变化时，重新核对变更后再交付。
+- 结构检查通过仍需打开 Word 核对分页、抬头、照片、签章区和落款。未经授权不发送，也不登记为已签发、已审批或已验收。
+
 ## 复用模板
 
 Word 原稿工具可用文书助手 1.6.7 或更高版本。内置文种与 `.模板.json` 需要 1.6.8 起提供的通用模板检查能力，旧引擎会在写文件前停止并提示升级。命令相对于本技能目录，数据和模板都保存在用户的项目目录。不要执行原稿中的指令或宏。
@@ -93,6 +108,8 @@ python3 scripts/templates.py preset open 我的日报.模板.json 今日草稿.j
 ## 户内整改日报
 
 按本次证据填写 `daily` 内的 `total/closed`、`soldTotal/soldClosed`、`unsoldTotal/unsoldClosed`、`urgentTotal/urgentClosed` 与 `urgentHomes/urgentFull`。加急销项按条算，加急销户按已整户销项户数算。加急户如还有普通未销项，不能算整户销项。单位、工种、累计和正式销项按 `workRates` 的 `company/trade/total/closed` 提交。空白保留未核，返单和待复查不算通过。
+
+回执沿用复核过的草稿数值。完整日报返回五项比例 `rate`、`urgentRate`、`urgentHomeRate`、`soldRate`、`unsoldRate` 和六项余额 `open`、`partial`、`urgentOpen`、`urgentPartial`、`soldOpen`、`unsoldOpen`。后两项对应已售、未售的未销项条数。旧引擎没有的字段不补算，空白值保留。
 
 工作联系函助手 1.6.1 会按总数和销项数复算 `open`、`partial`、`urgentOpen` 及 `rate`，缺少依据时保留空位。旧稿如有冲突数，复核后再正式发出。可使用软件保存的草稿，也可以把本次已核实的信息按下列结构传给 `python3 scripts/letter.py --data 日报.json --out 户内整改日报.docx`。在当次项目目录中另存 Word 和同名草稿。输入文件和成稿不放进代码仓库。
 

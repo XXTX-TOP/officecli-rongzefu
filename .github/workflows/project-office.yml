@@ -29,8 +29,9 @@ jobs:
       - uses: actions/checkout@v4
         with:
           repository: XXTX-TOP/letter-assistant
-          ref: 7de48fb8957ffb71ccc5e905f37d9055f30a14bd
+          ref: 9817408e2790a81c48b1fc319bfaab597e6a503a
           sparse-checkout: |
+            .codex-plugin
             src
             skills/work-contact-letter/scripts
           path: .letter-engine
@@ -58,7 +59,16 @@ jobs:
           # with this pinned release. User photos stay synthetic in the tests.
           test -s src/logo.jpg && test -s src/assets/brand-vectors.json
           test -s src/template-preset.js && test -s skills/work-contact-letter/scripts/word_template.py
-          git diff --exit-code -- src skills/work-contact-letter/scripts
+          git diff --exit-code -- .codex-plugin src skills/work-contact-letter/scripts
+          python3 -X utf8 "$GITHUB_WORKSPACE/plugins/project-office/skills/project-office/scripts/letter.py" --engine-info > "$RUNNER_TEMP/letter-info.json"
+          python3 - "$RUNNER_TEMP/letter-info.json" <<'PY'
+          import json, sys
+          from pathlib import Path
+          info = json.loads(Path(sys.argv[1]).read_text())
+          assert info["version"] == "1.6.9" and info["layout"] == "source", info
+          assert all(info[k] is True for k in ("verifierFile", "wordTemplateFile", "presetLibrary")), info
+          print("Office integration with pinned letter engine", info["version"])
+          PY
       - name: Run document, spreadsheet, presentation and review tests
         run: |
           set -euo pipefail

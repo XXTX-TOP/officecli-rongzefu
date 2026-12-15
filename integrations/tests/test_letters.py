@@ -26,19 +26,26 @@ class LetterTests(unittest.TestCase):
         self.fields = dict(to="示例单位", subject="现场复核", body="请书面反馈。", date="2026-12-13",
                            numberYear="2025", seq="12", embed=False)
 
-    def render(self, *args, success=True):
+    def render(self, *args, success=True, **settings):
         source = self.directory / "fields.json"
         source.write_text(json.dumps(self.fields), encoding="utf-8")
         result = subprocess.run(
-            [sys.executable, SCRIPT, "--data", source, "--out", self.word, *args],
-            env=dict(os.environ, PROJECT_OFFICE_STATE_DIR=str(self.directory / "state"), OFFICECLI_SKIP_UPDATE="1"),
+            [sys.executable, "-B", SCRIPT, "--data", source, "--out", self.word, *args],
+            env=dict(os.environ, PROJECT_OFFICE_STATE_DIR=str(self.directory / "state"), OFFICECLI_SKIP_UPDATE="1", **settings),
             capture_output=True, text=True, timeout=40)
         self.assertEqual(result.returncode == 0, success, result.stderr + result.stdout)
         return result.stdout
 
     def test_number_date_and_no_overwrite(self):
         report = self.render()
+        receipt = json.loads(report.splitlines()[0])
+        self.assertTrue(receipt["reviewPassed"])
+        self.assertEqual(receipt["verificationMode"], "engine")
+        self.assertTrue(receipt["pairVerified"])
         self.assertIn("2025-12-012", report)
+        if os.name == "posix":
+            self.assertEqual(self.draft.stat().st_mode & 0o077, 0)
+            self.assertEqual(self.word.stat().st_mode & 0o077, 0)
         with ZipFile(self.word) as z:
             body = z.read("word/document.xml").decode()
             self.assertIn("2026.12.13", body)
@@ -50,6 +57,30 @@ class LetterTests(unittest.TestCase):
         self.fields["to"] = "第二家单位"
         self.render(success=False)
         self.assertEqual(original, self.draft.read_bytes())
+
+    def test_missing_officecli_reports_unreviewed_pair(self):
+        output = self.render(success=False, OFFICECLI=str(self.directory / "missing-officecli"))
+        receipt = json.loads(output.splitlines()[0])
+        self.assertTrue(receipt["pairVerified"])
+        self.assertFalse(receipt["reviewPassed"])
+        self.assertTrue(self.word.is_file() and self.draft.is_file())
+
+    def test_changed_draft_during_review_never_reports_success(self):
+        reviewer = self.directory / "officecli"
+        reviewer.write_text("""#!/usr/bin/env python3
+import json, os
+from pathlib import Path
+draft = Path(os.environ["TEST_DRAFT"])
+before = draft.stat()
+draft.write_bytes(draft.read_bytes().replace(b'"012"', b'"099"'))
+os.utime(draft, ns=(before.st_atime_ns, before.st_mtime_ns))
+print(json.dumps(dict(success=True, data=dict(issues=[], details={}))))
+""", encoding="utf-8")
+        reviewer.chmod(0o700)
+        result = self.render(success=False, OFFICECLI=str(reviewer), TEST_DRAFT=str(self.draft))
+        self.assertNotIn("reviewPassed", result)
+        self.assertEqual(json.loads(self.draft.read_text())["seq"], "099")
+        self.assertTrue(self.word.is_file())
 
     def test_monthly_elevator_order_and_vector_fallback(self):
         self.fields = dict(format="project-document/v1", kind="电梯月度维保安排表", embed=False,
@@ -79,12 +110,18 @@ class LetterTests(unittest.TestCase):
         self.fields = dict(
             format="project-document/v1", kind="户内整改日报", embed=False,
             daily=dict(project="示例一期", month="2", day="29", total="3", closed="1", rate="90%",
+                       soldTotal="1", soldClosed="0", unsoldTotal="2", unsoldClosed="1",
                        returned="12", urgentClosed="1", waiting="0", firms=[dict(name="示例单位")]),
         )
         result = self.render()
         self.assertIn("33.33%", result)
-        self.assertEqual(json.loads(result.splitlines()[0])["open"], "2")
+        receipt = json.loads(result.splitlines()[0])
+        self.assertEqual(receipt["open"], "2")
+        self.assertEqual((receipt["soldOpen"], receipt["unsoldOpen"]), ("1", "1"))
         saved = json.loads(self.draft.read_text())
+        for key in ("rate", "open", "partial", "urgentOpen", "urgentPartial", "soldOpen", "unsoldOpen",
+                    "urgentRate", "urgentHomeRate", "soldRate", "unsoldRate"):
+            self.assertEqual(receipt[key], saved["daily"][key], key)
         self.assertEqual(saved["daily"]["rate"], "33.33%")
         self.assertEqual(saved["date"], "")
         with ZipFile(self.word) as z:
